@@ -116,9 +116,7 @@ class ChatRepository(
                         "text" to "Пропущенный звонок",
                         "type" to "missed_call",
                         "callId" to callId,
-                        "createdAt" to callCreatedAt,
-                        // The caller started this call, so the event is shown only to the recipient.
-                        "deletedFor" to listOf(callerUid)
+                        "createdAt" to callCreatedAt
                     )
                 )
                 batch.set(
