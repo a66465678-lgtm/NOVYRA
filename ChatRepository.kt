@@ -11,7 +11,8 @@ data class ChatMessage(
     val senderUid: String = "",
     val text: String = "",
     val createdAt: Long = 0L,
-    val deletedFor: List<String> = emptyList()
+    val deletedFor: List<String> = emptyList(),
+    val type: String = "text"
 )
 
 class ChatRepository(
@@ -74,11 +75,68 @@ class ChatRepository(
                         createdAt = document.getTimestamp("createdAt")
                             ?.toDate()?.time ?: 0L,
                         deletedFor = (document.get("deletedFor") as? List<*>)
-                            ?.filterIsInstance<String>().orEmpty()
+                            ?.filterIsInstance<String>().orEmpty(),
+                        type = document.getString("type").orEmpty().ifBlank { "text" }
                     )
                 }.orEmpty()
 
                 onChanged(result)
+            }
+    }
+
+    /**
+     * Adds one durable missed-call event to the recipient's personal chat.
+     * The deterministic message ID prevents duplicate events for the same call.
+     */
+    fun createMissedCallEvent(
+        callId: String,
+        chatId: String,
+        callerUid: String,
+        calleeUid: String,
+        callCreatedAt: com.google.firebase.Timestamp
+    ) {
+        if (callId.isBlank() || chatId.isBlank() || callerUid.isBlank() ||
+            calleeUid.isBlank() || callerUid == calleeUid ||
+            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid != calleeUid
+        ) return
+
+        val chatRef = chats.document(chatId)
+        val messageRef = chatRef.collection("messages").document("missed_call_$callId")
+
+        messageRef.get()
+            .addOnSuccessListener { existing ->
+                if (existing.exists()) return@addOnSuccessListener
+
+                val batch = db.batch()
+                batch.set(
+                    messageRef,
+                    mapOf(
+                        "senderUid" to callerUid,
+                        "text" to "Пропущенный звонок",
+                        "type" to "missed_call",
+                        "callId" to callId,
+                        "createdAt" to callCreatedAt,
+                        // The caller started this call, so the event is shown only to the recipient.
+                        "deletedFor" to listOf(callerUid)
+                    )
+                )
+                batch.set(
+                    chatRef,
+                    mapOf(
+                        "lastMessage" to "Пропущенный звонок",
+                        "lastSenderUid" to calleeUid,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    ),
+                    SetOptions.merge()
+                )
+                batch.commit()
+                    .addOnSuccessListener {
+                        PushNotificationSender.send(
+                            type = "chat",
+                            chatId = chatId,
+                            messageId = messageRef.id
+                        )
+                    }
             }
     }
 
