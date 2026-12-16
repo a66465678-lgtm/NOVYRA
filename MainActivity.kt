@@ -1935,8 +1935,8 @@ private fun ChatScreen(
     val visibleMessages = messages.filterNot { myUid in it.deletedFor }
 
     LaunchedEffect(chatId, visibleMessages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+        if (visibleMessages.isNotEmpty()) {
+            listState.animateScrollToItem(visibleMessages.lastIndex)
         }
     }
 
@@ -2155,8 +2155,8 @@ private fun GroupChatScreen(
     val visibleMessages = messages.filterNot { myUid in it.deletedFor }
 
     LaunchedEffect(visibleMessages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+        if (visibleMessages.isNotEmpty()) {
+            listState.animateScrollToItem(visibleMessages.lastIndex)
         }
     }
 
