@@ -52,6 +52,7 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-storage")
     implementation("com.google.firebase:firebase-messaging")
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     testImplementation(libs.junit)
