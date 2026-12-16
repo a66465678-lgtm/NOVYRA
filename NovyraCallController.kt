@@ -125,7 +125,10 @@ class NovyraCallController(
         remoteUid = caller
         isCaller = false
         callAccepted = false
-        if (!createClient(false, session)) return
+        if (!createClient(false, session)) {
+            cleanup()
+            return
+        }
         publish(currentState("connecting"))
         client?.acceptOffer(offer) { answer ->
             if (session != sessionVersion) return@acceptOffer
