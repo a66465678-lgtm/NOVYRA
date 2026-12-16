@@ -135,7 +135,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        hideSystemBars()
         setContent {
             NOVYRATheme {
                 Surface(
@@ -145,6 +144,10 @@ class MainActivity : ComponentActivity() {
                     NovyraApp()
                 }
             }
+        }
+        // Apply immersive mode only after the window's decor view has been created.
+        window.decorView.post {
+            hideSystemBars()
         }
     }
 
