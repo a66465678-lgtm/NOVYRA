@@ -98,19 +98,44 @@ class CallRepository(
         status: String,
         onResult: (Exception?) -> Unit
     ) {
-        calls.document(callId)
-            .update(
+        val callRef = calls.document(callId)
+
+        // Завершение звонка выполняется атомарно: повторный сигнал
+        // отклонения/отмены не может вернуть звонок в состояние ringing.
+        db.runTransaction { transaction ->
+            val snapshot = transaction.get(callRef)
+            if (!snapshot.exists()) {
+                throw IllegalStateException("Звонок больше не существует.")
+            }
+
+            val currentStatus = snapshot.getString("status").orEmpty()
+            if (currentStatus in listOf("rejected", "cancelled", "ended")) {
+                return@runTransaction null
+            }
+
+            val allowed = when (status) {
+                "rejected", "cancelled" -> currentStatus == "ringing"
+                "ended" -> currentStatus == "accepted"
+                else -> false
+            }
+
+            if (!allowed) {
+                throw IllegalStateException("Звонок уже завершён или его состояние изменилось.")
+            }
+
+            transaction.update(
+                callRef,
                 mapOf(
                     "status" to status,
                     "endedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
                 )
             )
-            .addOnSuccessListener {
-                onResult(null)
-            }
-            .addOnFailureListener {
-                onResult(it)
-            }
+            null
+        }.addOnSuccessListener {
+            onResult(null)
+        }.addOnFailureListener {
+            onResult(it)
+        }
     }
 
     // Наблюдение за конкретным звонком
