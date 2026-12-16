@@ -309,9 +309,9 @@ fun NovyraApp() {
                     about = profileAbout.trim(),
                     avatarUrl = avatarUrl
                 ) { updateResult ->
-                    updateResult.onSuccess {
-                        PushTokenManager.syncCurrentToken()
-                    }.onFailure {
+                    // The push token is synchronized once when the signed-in user is detected.
+                    // Avoid repeating the same token sync after every profile update.
+                    updateResult.onFailure {
                         socialMessage = "Не удалось обновить профиль в облаке."
                     }
                 }
