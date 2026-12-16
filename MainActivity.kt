@@ -51,6 +51,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
 import coil.compose.AsyncImage
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.scale
 
 private var Purple by mutableStateOf(Color(0xFFB978FF))
 private var DeepPurple by mutableStateOf(Color(0xFF7135C8))
@@ -1215,10 +1218,9 @@ private fun MainScreen(
                         onTabSelected(item.first)
                     },
                     icon = {
-                        Text(
-                            item.second,
-                            color = if (selectedTab == item.first) Purple else MutedText,
-                            fontSize = 21.sp
+                        NavigationBarAnimatedIcon(
+                            symbol = item.second,
+                            selected = selectedTab == item.first
                         )
                     },
                     label = {
@@ -1234,6 +1236,25 @@ private fun MainScreen(
             }
         }
     }
+}
+
+@Composable
+private fun NavigationBarAnimatedIcon(
+    symbol: String,
+    selected: Boolean
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.12f else 1f,
+        animationSpec = tween(durationMillis = 180),
+        label = "navigation_icon_scale"
+    )
+
+    Text(
+        symbol,
+        modifier = Modifier.scale(scale),
+        color = if (selected) Purple else MutedText,
+        fontSize = 21.sp
+    )
 }
 
 @Composable
@@ -1916,6 +1937,7 @@ private fun ChatScreen(
     var sending by remember(chatId) { mutableStateOf(false) }
     var selectedMessage by remember(chatId) { mutableStateOf<ChatMessage?>(null) }
     val listState = rememberLazyListState()
+    var hasInitiallyPositioned by remember(chatId) { mutableStateOf(false) }
 
     DisposableEffect(chatId) {
         val listener = repository.listenMessages(
@@ -1938,7 +1960,12 @@ private fun ChatScreen(
 
     LaunchedEffect(chatId, visibleMessages.size) {
         if (visibleMessages.isNotEmpty()) {
-            listState.animateScrollToItem(visibleMessages.lastIndex)
+            if (!hasInitiallyPositioned) {
+                listState.scrollToItem(visibleMessages.lastIndex)
+                hasInitiallyPositioned = true
+            } else {
+                listState.animateScrollToItem(visibleMessages.lastIndex)
+            }
         }
     }
 
@@ -2144,6 +2171,7 @@ private fun GroupChatScreen(
     var sending by remember(group.id) { mutableStateOf(false) }
     var selectedMessage by remember(group.id) { mutableStateOf<GroupChatMessage?>(null) }
     val listState = rememberLazyListState()
+    var hasInitiallyPositioned by remember(group.id) { mutableStateOf(false) }
 
     DisposableEffect(group.id) {
         val registration = repository.listenMessages(
@@ -2160,7 +2188,12 @@ private fun GroupChatScreen(
 
     LaunchedEffect(visibleMessages.size) {
         if (visibleMessages.isNotEmpty()) {
-            listState.animateScrollToItem(visibleMessages.lastIndex)
+            if (!hasInitiallyPositioned) {
+                listState.scrollToItem(visibleMessages.lastIndex)
+                hasInitiallyPositioned = true
+            } else {
+                listState.animateScrollToItem(visibleMessages.lastIndex)
+            }
         }
     }
 
