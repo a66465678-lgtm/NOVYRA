@@ -201,15 +201,26 @@ service cloud.firestore {
 
       allow update: if signedIn()
         && request.auth.uid in resource.data.memberUids
-        && request.resource.data.memberUids == resource.data.memberUids
         && request.resource.data.creatorUid == resource.data.creatorUid
-        && request.resource.data.lastSenderUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly([
-            "lastMessage",
-            "lastSenderUid",
-            "updatedAt"
-          ]);
+        && (
+          (
+            request.resource.data.memberUids == resource.data.memberUids
+            && request.resource.data.lastSenderUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["lastMessage", "lastSenderUid", "updatedAt"])
+          )
+          ||
+          (
+            request.resource.data.memberUids is list
+            && request.resource.data.memberUids.size()
+              == resource.data.memberUids.size() - 1
+            && resource.data.memberUids.hasAll(request.resource.data.memberUids)
+            && !(request.auth.uid in request.resource.data.memberUids)
+            && request.resource.data.lastSenderUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["memberUids", "lastMessage", "lastSenderUid", "updatedAt"])
+          )
+        );
 
       allow delete: if false;
 
@@ -224,8 +235,23 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             "senderUid",
             "text",
-            "createdAt"
-          ]);
+            "createdAt",
+            "type",
+            "senderName",
+            "senderSurname",
+            "senderAvatarUrl"
+          ])
+          && (
+            !("type" in request.resource.data)
+            ||
+            (
+              request.resource.data.type == "member_left"
+              && request.resource.data.senderName is string
+              && request.resource.data.senderSurname is string
+              && request.resource.data.senderAvatarUrl is string
+              && request.resource.data.text == "вышел(а) из группы"
+            )
+          );
 
         allow update: if isGroupMember(groupId)
           && onlyHideMessageForSelf();
