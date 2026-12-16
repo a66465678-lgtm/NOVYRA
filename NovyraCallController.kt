@@ -193,8 +193,14 @@ class NovyraCallController(
     fun endCall() {
         val id = callId
         if (id.isNotBlank()) {
-            if (isCaller && !callAccepted) repository.cancelCall(id) { }
-            else repository.endCall(id) { }
+            if (isCaller && !callAccepted) {
+                repository.cancelCall(id) { error ->
+                    // If the other person accepted a moment earlier, finish the active call instead.
+                    if (error != null) repository.endCall(id) { }
+                }
+            } else {
+                repository.endCall(id) { }
+            }
         }
         publish(currentState("ended"))
         cleanup()
