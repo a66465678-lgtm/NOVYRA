@@ -1164,7 +1164,8 @@ private fun MainScreen(
             }
         }
 
-        NavigationBar(containerColor = Panel) {
+        if (!isChatOpen) {
+            NavigationBar(containerColor = Panel) {
             val items = listOf(
                 Triple("Главная", "⌂", "Главная"),
                 Triple("Чаты", "✉", "Чаты"),
@@ -1197,6 +1198,7 @@ private fun MainScreen(
                         )
                     }
                 )
+            }
             }
         }
     }
@@ -1868,7 +1870,7 @@ private fun ChatScreen(
             .fillMaxSize()
             .background(DarkBackground)
             .imePadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp)
     ) {
         Row(
             Modifier
@@ -1970,7 +1972,7 @@ private fun ChatScreen(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(bottom = 5.dp),
+                .padding(bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
@@ -2059,7 +2061,7 @@ private fun GroupChatScreen(
             .fillMaxSize()
             .background(DarkBackground)
             .imePadding()
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -2115,7 +2117,7 @@ private fun GroupChatScreen(
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(bottom = 5.dp),
+            Modifier.fillMaxWidth().padding(bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
