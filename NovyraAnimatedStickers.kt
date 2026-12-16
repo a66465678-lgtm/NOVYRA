@@ -49,7 +49,7 @@ private val stickerPalettes = listOf(
     listOf(Color(0xFF7B9CFF), Color(0xFF9B7BFF), Color(0xFF54D6E8), Color(0xFFFFC45C))
 )
 
-private fun novyraStickerMarker(categoryIndex: Int, stickerIndex: Int): String =
+fun novyraStickerMarker(categoryIndex: Int, stickerIndex: Int): String =
     "[[NOVYRA_STICKER:$categoryIndex:$stickerIndex]]"
 
 @Composable
@@ -77,12 +77,12 @@ fun NovyraStickerPicker(
     Card(
         modifier = Modifier.fillMaxWidth().heightIn(max = 350.dp),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel)
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF191324))
     ) {
         Column(Modifier.fillMaxWidth().padding(11.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("NOVYRA STICKERS", Modifier.weight(1f), color = SoftWhite, fontSize = 14.sp)
-                TextButton(onClick = onDismiss) { Text("Закрыть", color = Purple) }
+                Text("NOVYRA STICKERS", Modifier.weight(1f), color = Color(0xFFFFFAFF), fontSize = 14.sp)
+                TextButton(onClick = onDismiss) { Text("Закрыть", color = Color(0xFFB978FF)) }
             }
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -105,7 +105,7 @@ fun NovyraStickerPicker(
                             onClick = { onStickerSelected(selectedCategory, stickerIndex) },
                             modifier = Modifier.weight(1f).aspectRatio(1f),
                             shape = RoundedCornerShape(15.dp),
-                            color = DarkBackground
+                            color = Color(0xFF090611)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 NovyraStickerArt(
