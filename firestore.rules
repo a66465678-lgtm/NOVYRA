@@ -192,10 +192,14 @@ service cloud.firestore {
           ])
         );
 
+        // Missed-call history is permanent: it cannot be hidden for one user.
         allow update: if isChatMember(chatId)
+          && (!("type" in resource.data) || resource.data.type != "missed_call")
           && onlyHideMessageForSelf();
 
+        // Missed-call history is permanent: it cannot be deleted by chat members.
         allow delete: if isChatMember(chatId)
+          && (!("type" in resource.data) || resource.data.type != "missed_call")
           && resource.data.senderUid == request.auth.uid
           && resource.data.createdAt is timestamp
           && request.time < resource.data.createdAt + duration.value(24, 'h');
