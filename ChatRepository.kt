@@ -10,7 +10,8 @@ data class ChatMessage(
     val id: String = "",
     val senderUid: String = "",
     val text: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val deletedFor: List<String> = emptyList()
 )
 
 class ChatRepository(
@@ -47,7 +48,9 @@ class ChatRepository(
                         senderUid = document.getString("senderUid").orEmpty(),
                         text = document.getString("text").orEmpty(),
                         createdAt = document.getTimestamp("createdAt")
-                            ?.toDate()?.time ?: 0L
+                            ?.toDate()?.time ?: 0L,
+                        deletedFor = (document.get("deletedFor") as? List<*>)
+                            ?.filterIsInstance<String>().orEmpty()
                     )
                 }.orEmpty()
 
