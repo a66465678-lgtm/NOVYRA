@@ -31,6 +31,7 @@ class NovyraCallController(
     private var callId: String = ""
     private var remoteUid: String = ""
     private var isCaller = false
+    private var callAccepted = false
     private var closed = false
     private val pendingLocalCandidates = mutableListOf<IceCandidate>()
 
@@ -77,6 +78,7 @@ class NovyraCallController(
         }
         if (!createClient(false)) return
         isCaller = true
+        callAccepted = false
         remoteUid = calleeUid
         publish(currentState("calling"))
         client?.createOffer { offer ->
@@ -103,9 +105,8 @@ class NovyraCallController(
     fun acceptIncoming(snapshot: DocumentSnapshot) {
         val id = snapshot.id
         val caller = snapshot.getString("callerUid").orEmpty()
-        val offer = snapshot.getString("offer")?.let {
-            snapshot.get("offer", Map::class.java)?.get("sdp") as? String
-        }.orEmpty()
+        val offer = (snapshot.get("offer") as? Map<*, *>)?.get("sdp") as? String
+            ?: ""
         if (id.isBlank() || caller.isBlank() || offer.isBlank()) {
             publish(currentState("error", "Данные входящего вызова повреждены."))
             return
@@ -113,6 +114,7 @@ class NovyraCallController(
         callId = id
         remoteUid = caller
         isCaller = false
+        callAccepted = false
         if (!createClient(false)) return
         publish(currentState("connecting"))
         client?.acceptOffer(offer) { answer ->
@@ -126,6 +128,7 @@ class NovyraCallController(
                     publish(currentState("error", error.localizedMessage ?: "Не удалось подтвердить звонок."))
                     cleanup()
                 } else {
+                    callAccepted = true
                     observeCallDocument()
                     observeRemoteCandidates()
                     publish(currentState("connecting"))
@@ -140,6 +143,7 @@ class NovyraCallController(
             if (snapshot == null || !snapshot.exists()) return@observeCall
             val status = snapshot.getString("status").orEmpty()
             if (isCaller && status == "accepted") {
+                callAccepted = true
                 val answer = snapshot.get("answer", Map::class.java)?.get("sdp") as? String
                 if (!answer.isNullOrBlank()) client?.setRemoteAnswer(answer)
                 publish(currentState("connecting"))
@@ -189,7 +193,7 @@ class NovyraCallController(
     fun endCall() {
         val id = callId
         if (id.isNotBlank()) {
-            if (isCaller) repository.cancelCall(id) { }
+            if (isCaller && !callAccepted) repository.cancelCall(id) { }
             else repository.endCall(id) { }
         }
         publish(currentState("ended"))
@@ -209,6 +213,7 @@ class NovyraCallController(
         client = null
         callId = ""
         remoteUid = ""
+        callAccepted = false
         synchronized(pendingLocalCandidates) { pendingLocalCandidates.clear() }
         audioManager.mode = AudioManager.MODE_NORMAL
         @Suppress("DEPRECATION")
