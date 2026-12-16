@@ -1400,193 +1400,122 @@ private fun FriendsContent(
     onAcceptRequest: (FriendRequest) -> Unit,
     onRejectRequest: (FriendRequest) -> Unit
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(22.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(22.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Text(
-            "Друзья",
-            color = SoftWhite,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
+        item(key = "friends_header") {
+            Column {
+                Text("Друзья", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(7.dp))
+                Text("Находи знакомых и добавляй их в NOVYRA.", color = MutedText, fontSize = 13.sp)
+                Spacer(Modifier.height(23.dp))
+            }
+        }
 
-        Spacer(Modifier.height(7.dp))
+        item(key = "friend_code_card") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel)
+            ) {
+                Column(Modifier.padding(19.dp)) {
+                    Text("Твой код дружбы", color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Поделись этим кодом, чтобы тебя могли найти.", color = MutedText, fontSize = 12.sp)
+                    Spacer(Modifier.height(17.dp))
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Panel).padding(vertical = 18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            if (friendCode.isBlank()) "Создаём код..." else friendCode,
+                            color = Purple, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp
+                        )
+                    }
+                }
+            }
+        }
 
-        Text(
-            "Находи знакомых и добавляй их в NOVYRA.",
-            color = MutedText,
-            fontSize = 13.sp
-        )
-
-        Spacer(Modifier.height(23.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
-        ) {
-            Column(Modifier.padding(19.dp)) {
-                Text(
-                    "Твой код дружбы",
-                    color = SoftWhite,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                Text(
-                    "Поделись этим кодом, чтобы тебя могли найти.",
-                    color = MutedText,
-                    fontSize = 12.sp
-                )
-
-                Spacer(Modifier.height(17.dp))
-
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(Panel)
-                        .padding(vertical = 18.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        if (friendCode.isBlank()) "Создаём код..." else friendCode,
-                        color = Purple,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 5.sp
+        item(key = "add_friend_card") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel)
+            ) {
+                Column(Modifier.padding(19.dp)) {
+                    Text("Добавить друга", color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Введи восьмизначный код пользователя.", color = MutedText, fontSize = 12.sp)
+                    Spacer(Modifier.height(16.dp))
+                    DarkTextField(value = codeInput, onValueChange = onCodeInputChange, label = "Код дружбы")
+                    Spacer(Modifier.height(14.dp))
+                    PrimaryButton(
+                        text = if (loading) "Отправляем..." else "Отправить заявку",
+                        enabled = !loading && codeInput.length == 8,
+                        onClick = onSendRequest
                     )
+                    if (socialMessage.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(socialMessage, color = Purple, fontSize = 12.sp)
+                    }
                 }
             }
         }
 
-        Spacer(Modifier.height(18.dp))
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
-        ) {
-            Column(Modifier.padding(19.dp)) {
-                Text(
-                    "Добавить друга",
-                    color = SoftWhite,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                Text(
-                    "Введи восьмизначный код пользователя.",
-                    color = MutedText,
-                    fontSize = 12.sp
-                )
-
+        item(key = "friends_section_title") {
+            Column {
                 Spacer(Modifier.height(16.dp))
-
-                DarkTextField(
-                    value = codeInput,
-                    onValueChange = onCodeInputChange,
-                    label = "Код дружбы"
+                Text(
+                    "МОИ ДРУЗЬЯ · ${friends.size}",
+                    color = MutedText, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold
                 )
-
-                Spacer(Modifier.height(14.dp))
-
-                PrimaryButton(
-                    text = if (loading) "Отправляем..." else "Отправить заявку",
-                    enabled = !loading && codeInput.length == 8,
-                    onClick = onSendRequest
-                )
-
-                if (socialMessage.isNotBlank()) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(socialMessage, color = Purple, fontSize = 12.sp)
-                }
             }
         }
-
-        Spacer(Modifier.height(25.dp))
-
-        Text(
-            "МОИ ДРУЗЬЯ · ${friends.size}",
-            color = MutedText,
-            fontSize = 11.sp,
-            letterSpacing = 1.5.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-
-        Spacer(Modifier.height(10.dp))
 
         if (friends.isEmpty()) {
-            Text(
-                "Пока здесь никого нет. Отправь первую заявку!",
-                color = MutedText,
-                fontSize = 13.sp
-            )
+            item(key = "friends_empty") {
+                Text("Пока здесь никого нет. Отправь первую заявку!", color = MutedText, fontSize = 13.sp)
+            }
         } else {
-            friends.forEach { friend ->
+            items(friends, key = { "friend_${it.uid}" }) { friend ->
                 FriendRow(
-                    name = listOf(friend.name, friend.surname)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" "),
+                    name = listOf(friend.name, friend.surname).filter { it.isNotBlank() }.joinToString(" "),
                     subtitle = friend.about,
                     avatarUrl = friend.avatarUrl
                 )
-                Spacer(Modifier.height(9.dp))
             }
         }
 
-        Spacer(Modifier.height(27.dp))
-        HorizontalDivider(color = Color(0xFF493A58))
-        Spacer(Modifier.height(22.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "ЗАЯВКИ В ДРУЗЬЯ",
-                color = MutedText,
-                fontSize = 11.sp,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Spacer(Modifier.weight(1f))
-
-            Text(
-                requests.size.toString(),
-                color = Purple,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
+        item(key = "requests_section_title") {
+            Column {
+                Spacer(Modifier.height(18.dp))
+                HorizontalDivider(color = Color(0xFF493A58))
+                Spacer(Modifier.height(13.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("ЗАЯВКИ В ДРУЗЬЯ", color = MutedText, fontSize = 11.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text(requests.size.toString(), color = Purple, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(3.dp))
+            }
         }
 
-        Spacer(Modifier.height(12.dp))
-
         if (requests.isEmpty()) {
-            EmptyContent(
-                symbol = "♧",
-                title = "Пока нет заявок",
-                subtitle = "Когда кто-нибудь захочет добавить тебя в друзья, заявка появится здесь."
-            )
-        } else {
-            requests.forEach { request ->
-                val profile = profiles[request.fromUid]
-
-                val displayName = listOf(
-                    profile?.name.orEmpty(),
-                    profile?.surname.orEmpty()
+            item(key = "requests_empty") {
+                EmptyContent(
+                    symbol = "♧",
+                    title = "Пока нет заявок",
+                    subtitle = "Когда кто-нибудь захочет добавить тебя в друзья, заявка появится здесь."
                 )
+            }
+        } else {
+            items(requests, key = { "request_${it.fromUid}" }) { request ->
+                val profile = profiles[request.fromUid]
+                val displayName = listOf(profile?.name.orEmpty(), profile?.surname.orEmpty())
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
-
                 RequestCard(
                     name = displayName.ifBlank { "Пользователь NOVYRA" },
                     code = request.friendCode,
@@ -1594,12 +1523,10 @@ private fun FriendsContent(
                     onAccept = { onAcceptRequest(request) },
                     onReject = { onRejectRequest(request) }
                 )
-
-                Spacer(Modifier.height(12.dp))
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        item(key = "friends_bottom_space") { Spacer(Modifier.height(8.dp)) }
     }
 }
 
@@ -1711,31 +1638,49 @@ private fun ChatsContent(
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
-        if (groupsError.isNotBlank()) Text(groupsError, color = Color(0xFFFF9EAE), fontSize = 12.sp)
-        if (groups.isNotEmpty()) {
-            Text("ГРУППЫ", color = MutedText, fontSize = 10.sp, letterSpacing = 1.5.sp)
-            Spacer(Modifier.height(8.dp))
-            groups.forEach { group ->
-                FriendRow(name = group.name, subtitle = group.lastMessage.ifBlank { "Групповая переписка · ${group.memberUids.size} участников" }, onClick = { onOpenGroup(group) })
-                Spacer(Modifier.height(9.dp))
-            }
-            Spacer(Modifier.height(12.dp))
+
+        Spacer(Modifier.height(10.dp))
+        if (groupsError.isNotBlank()) {
+            Text(groupsError, color = Color(0xFFFF9EAE), fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
         }
-        Text("ЛИЧНЫЕ ЧАТЫ", color = MutedText, fontSize = 10.sp, letterSpacing = 1.5.sp)
-        Spacer(Modifier.height(8.dp))
+
         if (friends.isEmpty() && groups.isEmpty()) {
             EmptyContent(symbol = "✉", title = "Пока нет чатов", subtitle = "Добавь друзей или создай группу.")
         } else {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                friends.forEach { friend ->
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+                contentPadding = PaddingValues(bottom = 8.dp)
+            ) {
+                if (groups.isNotEmpty()) {
+                    item(key = "groups_title") {
+                        Text("ГРУППЫ", color = MutedText, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                    }
+                    items(groups, key = { "group_${it.id}" }) { group ->
+                        FriendRow(
+                            name = group.name,
+                            subtitle = group.lastMessage.ifBlank { "Групповая переписка · ${group.memberUids.size} участников" },
+                            onClick = { onOpenGroup(group) }
+                        )
+                    }
+                    item(key = "personal_chats_title") {
+                        Spacer(Modifier.height(5.dp))
+                        Text("ЛИЧНЫЕ ЧАТЫ", color = MutedText, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                    }
+                } else {
+                    item(key = "personal_chats_title") {
+                        Text("ЛИЧНЫЕ ЧАТЫ", color = MutedText, fontSize = 10.sp, letterSpacing = 1.5.sp)
+                    }
+                }
+
+                items(friends, key = { "personal_${it.uid}" }) { friend ->
                     FriendRow(
                         name = listOf(friend.name, friend.surname).filter { it.isNotBlank() }.joinToString(" "),
                         subtitle = friend.about.ifBlank { "Нажми, чтобы открыть чат" },
                         avatarUrl = friend.avatarUrl,
                         onClick = { onOpenChat(friend) }
                     )
-                    Spacer(Modifier.height(9.dp))
                 }
             }
         }
