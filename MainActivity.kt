@@ -7,8 +7,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -37,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -2634,40 +2631,29 @@ private fun AvatarView(
     uri: Uri?,
     size: Dp
 ) {
-    val context = LocalContext.current
-
-    val bitmap: Bitmap? = remember(uri) {
-        if (uri == null) null
-        else try {
-            context.contentResolver.openInputStream(uri)
-                ?.use { BitmapFactory.decodeStream(it) }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = "Аватар",
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape),
-            contentScale = ContentScale.Crop
+    // Coil decodes local avatar images asynchronously instead of blocking the UI thread.
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(DeepPurple, Purple))),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            "N",
+            color = Color.White,
+            fontSize = 42.sp,
+            fontWeight = FontWeight.Bold
         )
-    } else {
-        Box(
-            Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(DeepPurple, Purple))),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "N",
-                color = Color.White,
-                fontSize = 42.sp,
-                fontWeight = FontWeight.Bold
+
+        if (uri != null) {
+            AsyncImage(
+                model = uri,
+                contentDescription = "Аватар",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape),
+                contentScale = ContentScale.Crop
             )
         }
     }
