@@ -65,7 +65,7 @@ class NovyraWebRtcClient(
         }
     }
 
-    fun initializeMedia(): Boolean {
+    fun initializeMedia(enableVideo: Boolean = true): Boolean {
         val audioGranted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.RECORD_AUDIO
@@ -76,7 +76,7 @@ class NovyraWebRtcClient(
             Manifest.permission.CAMERA
         ) == PackageManager.PERMISSION_GRANTED
 
-        if (!audioGranted || !cameraGranted) {
+        if (!audioGranted || (enableVideo && !cameraGranted)) {
             return false
         }
 
@@ -105,44 +105,45 @@ class NovyraWebRtcClient(
             audioSource
         )
 
-        val enumerator = Camera2Enumerator(context)
+        if (enableVideo) {
+            val enumerator = Camera2Enumerator(context)
 
-        val cameraName = enumerator.deviceNames.firstOrNull {
-            if (frontCamera) {
-                enumerator.isFrontFacing(it)
-            } else {
-                enumerator.isBackFacing(it)
-            }
-        } ?: return false
+            val cameraName = enumerator.deviceNames.firstOrNull {
+                if (frontCamera) {
+                    enumerator.isFrontFacing(it)
+                } else {
+                    enumerator.isBackFacing(it)
+                }
+            } ?: return false
 
-        cameraCapturer = enumerator.createCapturer(
-            cameraName,
-            null
-        ) ?: return false
+            cameraCapturer = enumerator.createCapturer(
+                cameraName,
+                null
+            ) ?: return false
 
-        surfaceTextureHelper = SurfaceTextureHelper.create(
-            "NovyraCameraThread",
-            eglBase.eglBaseContext
-        )
+            surfaceTextureHelper = SurfaceTextureHelper.create(
+                "NovyraCameraThread",
+                eglBase.eglBaseContext
+            )
 
-        videoSource = factory?.createVideoSource(false)
+            videoSource = factory?.createVideoSource(false)
 
-        cameraCapturer?.initialize(
-            surfaceTextureHelper,
-            context,
-            videoSource?.capturerObserver
-        )
+            cameraCapturer?.initialize(
+                surfaceTextureHelper,
+                context,
+                videoSource?.capturerObserver
+            )
 
-        cameraCapturer?.startCapture(1280, 720, 30)
+            cameraCapturer?.startCapture(1280, 720, 30)
 
-        localVideoTrack = factory?.createVideoTrack(
-            "novyra_video",
-            videoSource
-        )
+            localVideoTrack = factory?.createVideoTrack(
+                "novyra_video",
+                videoSource
+            )
+        }
 
-        return localAudioTrack != null && localVideoTrack != null
+        return localAudioTrack != null && (!enableVideo || localVideoTrack != null)
     }
-
     fun createPeerConnection(): Boolean {
         val rtcConfig = PeerConnection.RTCConfiguration(
             listOf(
