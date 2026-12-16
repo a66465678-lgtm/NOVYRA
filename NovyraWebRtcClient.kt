@@ -34,6 +34,8 @@ class NovyraWebRtcClient(
 
     private var factory: PeerConnectionFactory? = null
     private var peerConnection: PeerConnection? = null
+    private var remoteDescriptionSet = false
+    private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
 
     private var cameraCapturer: CameraVideoCapturer? = null
     private var surfaceTextureHelper: SurfaceTextureHelper? = null
@@ -266,6 +268,8 @@ class NovyraWebRtcClient(
 
         connection.setRemoteDescription(object : SdpObserver {
             override fun onSetSuccess() {
+                remoteDescriptionSet = true
+                flushRemoteCandidates()
                 connection.createAnswer(object : SdpObserver {
                     override fun onCreateSuccess(answer: SessionDescription) {
                         connection.setLocalDescription(object : SdpObserver {
@@ -307,7 +311,10 @@ class NovyraWebRtcClient(
 
         peerConnection?.setRemoteDescription(
             object : SdpObserver {
-                override fun onSetSuccess() {}
+                override fun onSetSuccess() {
+                    remoteDescriptionSet = true
+                    flushRemoteCandidates()
+                }
                 override fun onSetFailure(error: String) {}
                 override fun onCreateSuccess(description: SessionDescription) {}
                 override fun onCreateFailure(error: String) {}
@@ -317,7 +324,15 @@ class NovyraWebRtcClient(
     }
 
     fun addRemoteIceCandidate(candidate: IceCandidate) {
-        peerConnection?.addIceCandidate(candidate)
+        val connection = peerConnection ?: return
+        if (remoteDescriptionSet) connection.addIceCandidate(candidate)
+        else pendingRemoteCandidates.add(candidate)
+    }
+
+    private fun flushRemoteCandidates() {
+        val connection = peerConnection ?: return
+        pendingRemoteCandidates.forEach { connection.addIceCandidate(it) }
+        pendingRemoteCandidates.clear()
     }
 
     fun switchCamera() {
@@ -342,6 +357,8 @@ class NovyraWebRtcClient(
         peerConnection?.close()
         peerConnection?.dispose()
         peerConnection = null
+        remoteDescriptionSet = false
+        pendingRemoteCandidates.clear()
 
         cameraCapturer?.dispose()
         cameraCapturer = null
