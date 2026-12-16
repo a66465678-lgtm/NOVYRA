@@ -190,7 +190,7 @@ class NovyraCallController(
         queued.forEach(::sendCandidate)
     }
 
-    fun endCall() {
+    fun setMicrophoneEnabled(enabled: Boolean) {\n        client?.setMicrophoneEnabled(enabled)\n    }\n\n    fun endCall() {
         val id = callId
         if (id.isNotBlank()) {
             if (isCaller && !callAccepted) {
