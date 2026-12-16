@@ -1324,11 +1324,14 @@ private fun MainScreen(
             onAccept = { },
             onReject = { callController.endCall() },
             onEnd = {
-                if (callState.status == "ended" || callState.status == "error") {
+                if (callState.status == "ended" || callState.status == "error" || callState.status == "connection_lost") {
                     callState = NovyraCallState()
                 } else {
                     callController.endCall()
                 }
+            },
+            onToggleMicrophone = { enabled ->
+                callController.setMicrophoneEnabled(enabled)
             }
         )
     }
