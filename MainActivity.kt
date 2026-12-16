@@ -2115,6 +2115,7 @@ private fun ChatScreen(
     var errorMessage by remember(chatId) { mutableStateOf("") }
     var sending by remember(chatId) { mutableStateOf(false) }
     var selectedMessage by remember(chatId) { mutableStateOf<ChatMessage?>(null) }
+    var showStickerPicker by remember(chatId) { mutableStateOf(false) }
     val listState = rememberLazyListState()
     var hasInitiallyPositioned by remember(chatId) { mutableStateOf(false) }
     val callPermissionLauncher = rememberLauncherForActivityResult(
@@ -2272,11 +2273,9 @@ private fun ChatScreen(
                             containerColor = if (isMine) DeepPurple else Panel
                         )
                     ) {
-                        Text(
-                            chatMessage.text,
-                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
-                            color = Color.White,
-                            fontSize = 14.sp
+                        NovyraStickerOrText(
+                            text = chatMessage.text,
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
                         )
                     }
                 }
@@ -2288,12 +2287,41 @@ private fun ChatScreen(
             Spacer(Modifier.height(6.dp))
         }
 
+        if (showStickerPicker) {
+            NovyraStickerPicker(
+                onDismiss = { showStickerPicker = false },
+                onStickerSelected = { categoryIndex, stickerIndex ->
+                    val stickerMessage = novyraStickerMarker(categoryIndex, stickerIndex)
+                    if (!sending) {
+                        sending = true
+                        repository.sendMessage(
+                            myUid = myUid,
+                            friendUid = friend.uid,
+                            text = stickerMessage
+                        ) { result ->
+                            sending = false
+                            result.onSuccess { errorMessage = "" }
+                                .onFailure { errorMessage = it.localizedMessage ?: "Не удалось отправить стикер." }
+                        }
+                    }
+                    showStickerPicker = false
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(
+                onClick = { showStickerPicker = !showStickerPicker },
+                modifier = Modifier.size(44.dp)
+            ) {
+                Text("😊", fontSize = 25.sp)
+            }
             OutlinedTextField(
                 value = messageText,
                 onValueChange = { messageText = it.take(4000) },
@@ -2381,6 +2409,7 @@ private fun GroupChatScreen(
     var error by remember(group.id) { mutableStateOf("") }
     var sending by remember(group.id) { mutableStateOf(false) }
     var selectedMessage by remember(group.id) { mutableStateOf<GroupChatMessage?>(null) }
+    var showStickerPicker by remember(group.id) { mutableStateOf(false) }
     val listState = rememberLazyListState()
     var hasInitiallyPositioned by remember(group.id) { mutableStateOf(false) }
     val firestore = remember { FirebaseFirestore.getInstance() }
@@ -2585,11 +2614,9 @@ private fun GroupChatScreen(
                                     containerColor = if (mine) DeepPurple else Panel
                                 )
                             ) {
-                                Text(
-                                    message.text,
-                                    Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
-                                    color = Color.White,
-                                    fontSize = 14.sp
+                                NovyraStickerOrText(
+                                    text = message.text,
+                                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
                                 )
                             }
                         }
@@ -2602,10 +2629,35 @@ private fun GroupChatScreen(
             Text(error, color = Color(0xFFFF9EAE), fontSize = 12.sp)
         }
 
+        if (showStickerPicker) {
+            NovyraStickerPicker(
+                onDismiss = { showStickerPicker = false },
+                onStickerSelected = { categoryIndex, stickerIndex ->
+                    val stickerMessage = novyraStickerMarker(categoryIndex, stickerIndex)
+                    if (!sending) {
+                        sending = true
+                        repository.sendMessage(group, myUid, stickerMessage) { result ->
+                            sending = false
+                            result.onSuccess { error = "" }
+                                .onFailure { error = it.localizedMessage ?: "Не удалось отправить стикер." }
+                        }
+                    }
+                    showStickerPicker = false
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+
         Row(
             Modifier.fillMaxWidth().padding(bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(
+                onClick = { showStickerPicker = !showStickerPicker },
+                modifier = Modifier.size(44.dp)
+            ) {
+                Text("😊", fontSize = 25.sp)
+            }
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it.take(4000) },
@@ -3128,5 +3180,117 @@ private fun PrimaryButton(
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+private data class NovyraStickerCategory(
+    val title: String,
+    val stickers: List<String>
+)
+
+private val novyraStickerCategories = listOf(
+    NovyraStickerCategory("Коты", listOf("😺","😸","😹","😻","😼","😽","🙀","😿","😾","🐱")),
+    NovyraStickerCategory("Собаки", listOf("🐶","🐕","🦮","🐕‍🦺","🐩","🐾","🦴","🐶","🐕","🐩")),
+    NovyraStickerCategory("Еноты", listOf("🦝","🦝","🦝","🦝","🦝","🦝","🦝","🦝","🦝","🦝")),
+    NovyraStickerCategory("Обезьяны", listOf("🐵","🙈","🙉","🙊","🐒","🐵","🙈","🙉","🙊","🐒")),
+    NovyraStickerCategory("Иван Золо", listOf("😎","🗿","😂","🤯","🔥","💀","👑","🎤","😏","🚀")),
+    NovyraStickerCategory("Михаил Литвин", listOf("🔥","😎","🚗","💥","🏎️","😂","🤑","⚡","👑","🤯")),
+    NovyraStickerCategory("Мемы", listOf("🗿","💀","🤡","🤨","😭","😂","🤯","🫠","🤔","🙃")),
+    NovyraStickerCategory("Эмоции", listOf("😍","🥰","😘","😭","😡","🥳","😴","🤗","😱","❤️")),
+    NovyraStickerCategory("Лягушки", listOf("🐸","🐸","🐸","🐸","🐸","🐸","🐸","🐸","🐸","🐸")),
+    NovyraStickerCategory("Игры", listOf("🎮","🕹️","👾","🏆","🎯","🧩","⚔️","🛡️","💎","🪙"))
+)
+
+private fun novyraStickerMarker(categoryIndex: Int, stickerIndex: Int): String =
+    "[[NOVYRA_STICKER:$categoryIndex:$stickerIndex]]"
+
+@Composable
+private fun NovyraStickerOrText(text: String, modifier: Modifier = Modifier) {
+    val match = Regex("""^\\[\\[NOVYRA_STICKER:(\\d+):(\\d+)\\]\\]$""").matchEntire(text)
+    if (match == null) {
+        Text(text, modifier = modifier, color = Color.White, fontSize = 14.sp)
+    } else {
+        val category = match.groupValues[1].toIntOrNull()
+        val index = match.groupValues[2].toIntOrNull()
+        val emoji = category?.let { novyraStickerCategories.getOrNull(it) }
+            ?.stickers?.getOrNull(index ?: -1)
+        if (emoji == null) {
+            Text(text, modifier = modifier, color = Color.White, fontSize = 14.sp)
+        } else {
+            var appeared by remember(text) { mutableStateOf(false) }
+            val scaleValue by animateFloatAsState(
+                targetValue = if (appeared) 1f else 0.65f,
+                animationSpec = tween(durationMillis = 280),
+                label = "stickerAppear"
+            )
+            LaunchedEffect(text) { appeared = true }
+            Text(emoji, modifier = modifier.scale(scaleValue), fontSize = 48.sp)
+        }
+    }
+}
+
+@Composable
+private fun NovyraStickerPicker(
+    onDismiss: () -> Unit,
+    onStickerSelected: (Int, Int) -> Unit
+) {
+    var selectedCategory by remember { mutableIntStateOf(0) }
+    Card(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 270.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Стикеры",
+                    modifier = Modifier.weight(1f),
+                    color = SoftWhite,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = onDismiss) {
+                    Text("Закрыть", color = Purple)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                novyraStickerCategories.forEachIndexed { index, category ->
+                    FilterChip(
+                        selected = selectedCategory == index,
+                        onClick = { selectedCategory = index },
+                        label = { Text(category.title, fontSize = 11.sp) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            novyraStickerCategories[selectedCategory].stickers.chunked(5).forEachIndexed { rowIndex, row ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    row.forEachIndexed { columnIndex, sticker ->
+                        val stickerIndex = rowIndex * 5 + columnIndex
+                        Surface(
+                            onClick = { onStickerSelected(selectedCategory, stickerIndex) },
+                            modifier = Modifier.weight(1f).aspectRatio(1f),
+                            shape = RoundedCornerShape(13.dp),
+                            color = DarkBackground
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(sticker, fontSize = 27.sp)
+                            }
+                        }
+                    }
+                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
     }
 }
