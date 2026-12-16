@@ -1932,7 +1932,9 @@ private fun ChatScreen(
         onDispose { listener.remove() }
     }
 
-    LaunchedEffect(chatId, messages.size) {
+    val visibleMessages = messages.filterNot { myUid in it.deletedFor }
+
+    LaunchedEffect(chatId, visibleMessages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
         }
@@ -1999,8 +2001,6 @@ private fun ChatScreen(
         }
 
         HorizontalDivider(color = Panel)
-
-        val visibleMessages = messages.filterNot { myUid in it.deletedFor }
 
         LazyColumn(
             modifier = Modifier
@@ -2152,7 +2152,9 @@ private fun GroupChatScreen(
         onDispose { registration.remove() }
     }
 
-    LaunchedEffect(messages.size) {
+    val visibleMessages = messages.filterNot { myUid in it.deletedFor }
+
+    LaunchedEffect(visibleMessages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
         }
@@ -2183,8 +2185,6 @@ private fun GroupChatScreen(
         }
 
         HorizontalDivider(color = Panel)
-
-        val visibleMessages = messages.filterNot { myUid in it.deletedFor }
 
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
