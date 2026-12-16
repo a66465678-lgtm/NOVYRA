@@ -256,9 +256,37 @@ class GroupChatRepository(
             return
         }
 
-        groups.document(groupId).collection("messages").document(message.id)
+        val parentRef = groups.document(groupId)
+        parentRef.collection("messages").document(message.id)
             .delete()
-            .addOnSuccessListener { onResult(Result.success(Unit)) }
+            .addOnSuccessListener {
+                // Remove the deleted text from the conversation preview too,
+                // but only if this exact message is still the latest one.
+                parentRef.get()
+                    .addOnSuccessListener { parent ->
+                        val parentUpdatedAt = parent.getTimestamp("updatedAt")
+                            ?.toDate()?.time ?: 0L
+                        val isCurrentPreview = parent.getString("lastMessage") == message.text &&
+                            parent.getString("lastSenderUid") == myUid &&
+                            parentUpdatedAt == message.createdAt
+                        if (isCurrentPreview) {
+                            parentRef.update(
+                                mapOf(
+                                    "lastMessage" to "Сообщение удалено",
+                                    "updatedAt" to FieldValue.serverTimestamp()
+                                )
+                            ).addOnCompleteListener {
+                                onResult(Result.success(Unit))
+                            }
+                        } else {
+                            onResult(Result.success(Unit))
+                        }
+                    }
+                    .addOnFailureListener {
+                        // The message itself has already been deleted successfully.
+                        onResult(Result.success(Unit))
+                    }
+            }
             .addOnFailureListener { onResult(Result.failure(it)) }
     }
 }
