@@ -1,0 +1,222 @@
+
+package com.example.novyra
+
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
+
+data class GroupChat(
+    val id: String = "",
+    val name: String = "",
+    val memberUids: List<String> = emptyList(),
+    val lastMessage: String = "",
+    val updatedAt: Long = 0L
+)
+
+data class GroupChatMessage(
+    val id: String = "",
+    val senderUid: String = "",
+    val text: String = "",
+    val createdAt: Long = 0L
+)
+
+class GroupChatRepository(
+    private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
+) {
+
+    private val groups = db.collection("groups")
+
+    fun listenMyGroups(
+        uid: String,
+        onChanged: (List<GroupChat>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+
+        return groups
+            .whereArrayContains("memberUids", uid)
+            .addSnapshotListener { snapshot, error ->
+
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+
+                val result = snapshot?.documents
+                    ?.map { d ->
+                        GroupChat(
+                            id = d.id,
+                            name = d.getString("name").orEmpty(),
+                            memberUids = (d.get("memberUids") as? List<*>)
+                                ?.filterIsInstance<String>()
+                                .orEmpty(),
+                            lastMessage = d.getString("lastMessage").orEmpty(),
+                            updatedAt = d.getTimestamp("updatedAt")
+                                ?.toDate()?.time ?: 0L
+                        )
+                    }
+                    .orEmpty()
+                    .sortedByDescending { it.updatedAt }
+
+                onChanged(result)
+            }
+    }
+
+    fun createGroup(
+        name: String,
+        creatorUid: String,
+        memberUids: List<String>,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+
+        val cleanName = name.trim()
+
+        val members = (memberUids + creatorUid)
+            .filter { it.isNotBlank() }
+            .distinct()
+
+        if (cleanName.isBlank()) {
+            onResult(
+                Result.failure(
+                    IllegalArgumentException("Укажи название группы.")
+                )
+            )
+            return
+        }
+
+        if (creatorUid.isBlank()) {
+            onResult(
+                Result.failure(
+                    IllegalArgumentException("Не удалось определить создателя группы.")
+                )
+            )
+            return
+        }
+
+        if (members.size < 2) {
+            onResult(
+                Result.failure(
+                    IllegalArgumentException("Добавь хотя бы одного друга.")
+                )
+            )
+            return
+        }
+
+        groups.add(
+            mapOf(
+                "name" to cleanName,
+                "creatorUid" to creatorUid,
+                "memberUids" to members,
+                "lastMessage" to "Группа создана",
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        )
+            .addOnSuccessListener {
+                onResult(Result.success(Unit))
+            }
+            .addOnFailureListener {
+                onResult(Result.failure(it))
+            }
+    }
+
+    fun listenMessages(
+        groupId: String,
+        onChanged: (List<GroupChatMessage>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+
+        return groups.document(groupId)
+            .collection("messages")
+            .orderBy("createdAt", Query.Direction.ASCENDING)
+            .addSnapshotListener { snapshot, error ->
+
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+
+                val messages = snapshot?.documents
+                    ?.map { d ->
+                        GroupChatMessage(
+                            id = d.id,
+                            senderUid = d.getString("senderUid").orEmpty(),
+                            text = d.getString("text").orEmpty(),
+                            createdAt = d.getTimestamp("createdAt")
+                                ?.toDate()?.time ?: 0L
+                        )
+                    }
+                    .orEmpty()
+
+                onChanged(messages)
+            }
+    }
+
+    fun sendMessage(
+        group: GroupChat,
+        senderUid: String,
+        text: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+
+        val clean = text.trim()
+
+        if (senderUid.isBlank() || senderUid !in group.memberUids) {
+            onResult(
+                Result.failure(
+                    SecurityException("Нет доступа к этой группе.")
+                )
+            )
+            return
+        }
+
+        if (clean.isBlank() || clean.length > 4000) {
+            onResult(
+                Result.failure(
+                    IllegalArgumentException("Проверь текст сообщения.")
+                )
+            )
+            return
+        }
+
+        val groupRef = groups.document(group.id)
+        val messageRef = groupRef.collection("messages").document()
+
+        val batch = db.batch()
+
+        batch.set(
+            groupRef,
+            mapOf(
+                "lastMessage" to clean,
+                "lastSenderUid" to senderUid,
+                "updatedAt" to FieldValue.serverTimestamp()
+            ),
+            SetOptions.merge()
+        )
+
+        batch.set(
+            messageRef,
+            mapOf(
+                "senderUid" to senderUid,
+                "text" to clean,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+        )
+
+        batch.commit()
+            .addOnSuccessListener {
+
+                PushNotificationSender.send(
+                    type = "group",
+                    chatId = group.id,
+                    messageId = messageRef.id
+                )
+
+                onResult(Result.success(Unit))
+            }
+            .addOnFailureListener { error ->
+                onResult(Result.failure(error))
+            }
+    }
+}
