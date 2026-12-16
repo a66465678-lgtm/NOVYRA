@@ -5,15 +5,13 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
-import android.util.Log
 
 data class ChatMessage(
     val id: String = "",
     val senderUid: String = "",
     val text: String = "",
     val createdAt: Long = 0L,
-    val deletedFor: List<String> = emptyList(),
-    val type: String = "text"
+    val deletedFor: List<String> = emptyList()
 )
 
 class ChatRepository(
@@ -76,73 +74,11 @@ class ChatRepository(
                         createdAt = document.getTimestamp("createdAt")
                             ?.toDate()?.time ?: 0L,
                         deletedFor = (document.get("deletedFor") as? List<*>)
-                            ?.filterIsInstance<String>().orEmpty(),
-                        type = document.getString("type").orEmpty().ifBlank { "text" }
+                            ?.filterIsInstance<String>().orEmpty()
                     )
                 }.orEmpty()
 
                 onChanged(result)
-            }
-    }
-
-    /**
-     * Adds one durable missed-call event to the recipient's personal chat.
-     * The deterministic message ID prevents duplicate events for the same call.
-     */
-    fun createMissedCallEvent(
-        callId: String,
-        chatId: String,
-        callerUid: String,
-        calleeUid: String,
-        callCreatedAt: com.google.firebase.Timestamp
-    ) {
-        if (callId.isBlank() || chatId.isBlank() || callerUid.isBlank() ||
-            calleeUid.isBlank() || callerUid == calleeUid ||
-            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid != calleeUid
-        ) return
-
-        val chatRef = chats.document(chatId)
-        val messageRef = chatRef.collection("messages").document("missed_call_$callId")
-
-        messageRef.get()
-            .addOnSuccessListener { existing ->
-                if (existing.exists()) return@addOnSuccessListener
-
-                val batch = db.batch()
-                batch.set(
-                    messageRef,
-                    mapOf(
-                        "senderUid" to callerUid,
-                        "text" to "Пропущенный звонок",
-                        "type" to "missed_call",
-                        "callId" to callId,
-                        "createdAt" to callCreatedAt
-                    )
-                )
-                batch.set(
-                    chatRef,
-                    mapOf(
-                        "lastMessage" to "Пропущенный звонок",
-                        "lastSenderUid" to calleeUid,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    ),
-                    SetOptions.merge()
-                )
-                batch.commit()
-                    .addOnSuccessListener {
-                        Log.i("NOVYRA_MISSED_CALL", "Missed-call event saved: $callId")
-                        PushNotificationSender.send(
-                            type = "chat",
-                            chatId = chatId,
-                            messageId = messageRef.id
-                        )
-                    }
-                    .addOnFailureListener { error ->
-                        Log.e("NOVYRA_MISSED_CALL", "Could not save missed-call event. Check Firestore rules.", error)
-                    }
-            }
-            .addOnFailureListener { error ->
-                Log.e("NOVYRA_MISSED_CALL", "Could not check existing missed-call event.", error)
             }
     }
 
