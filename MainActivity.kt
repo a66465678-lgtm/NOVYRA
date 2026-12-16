@@ -601,6 +601,12 @@ private fun NovyraStickerPicker(
 class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun hideSystemBars() {
+        // Прозрачная нижняя системная панель без чёрной контрастной подложки.
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
             window.insetsController?.let { controller ->
