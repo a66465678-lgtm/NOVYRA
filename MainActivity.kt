@@ -108,7 +108,8 @@ private fun applyNovyraTheme(theme: NovyraThemeOption) {
 private data class UserPreview(
     val name: String = "",
     val surname: String = "",
-    val about: String = ""
+    val about: String = "",
+    val avatarUrl: String = ""
 )
 
 class MainActivity : ComponentActivity() {
@@ -2133,6 +2134,13 @@ private fun GroupChatScreen(
     var selectedMessage by remember(group.id) { mutableStateOf<GroupChatMessage?>(null) }
     val listState = rememberLazyListState()
     var hasInitiallyPositioned by remember(group.id) { mutableStateOf(false) }
+    val firestore = remember { FirebaseFirestore.getInstance() }
+    val senderProfiles = remember(group.id) {
+        mutableStateMapOf<String, UserPreview>()
+    }
+    val loadingSenderProfiles = remember(group.id) {
+        mutableSetOf<String>()
+    }
 
     DisposableEffect(group.id) {
         val registration = repository.listenMessages(
@@ -2145,6 +2153,34 @@ private fun GroupChatScreen(
 
     val visibleMessages = remember(messages, myUid) {
         messages.filterNot { myUid in it.deletedFor }
+    }
+
+    LaunchedEffect(visibleMessages) {
+        visibleMessages.asSequence()
+            .map { it.senderUid }
+            .filter { it.isNotBlank() && it != myUid }
+            .distinct()
+            .forEach { senderUid ->
+                if (!senderProfiles.containsKey(senderUid) &&
+                    loadingSenderProfiles.add(senderUid)
+                ) {
+                    firestore.collection("users")
+                        .document(senderUid)
+                        .get()
+                        .addOnSuccessListener { document ->
+                            senderProfiles[senderUid] = UserPreview(
+                                name = document.getString("name").orEmpty(),
+                                surname = document.getString("surname").orEmpty(),
+                                about = document.getString("about").orEmpty(),
+                                avatarUrl = document.getString("avatarUrl").orEmpty()
+                            )
+                            loadingSenderProfiles.remove(senderUid)
+                        }
+                        .addOnFailureListener {
+                            loadingSenderProfiles.remove(senderUid)
+                        }
+                }
+            }
     }
 
     LaunchedEffect(visibleMessages.size) {
@@ -2192,27 +2228,86 @@ private fun GroupChatScreen(
         ) {
             items(visibleMessages, key = { it.id }) { message ->
                 val mine = message.senderUid == myUid
+                val messageIndex = visibleMessages.indexOf(message)
+                val isFirstFromSender = messageIndex == 0 ||
+                    visibleMessages[messageIndex - 1].senderUid != message.senderUid
+                val senderProfile = senderProfiles[message.senderUid]
+                val senderName = listOf(
+                    senderProfile?.name.orEmpty(),
+                    senderProfile?.surname.orEmpty()
+                ).filter { it.isNotBlank() }.joinToString(" ")
+                    .ifBlank { "Участник" }
+
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
+                    horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    Card(
-                        Modifier
-                            .widthIn(max = 285.dp)
-                            .pointerInput(message.id) {
-                                detectTapGestures(onLongPress = { selectedMessage = message })
-                            },
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (mine) DeepPurple else Panel
-                        )
+                    if (!mine) {
+                        if (isFirstFromSender) {
+                            Box(
+                                Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(DeepPurple, Purple))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!senderProfile?.avatarUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = senderProfile?.avatarUrl,
+                                        contentDescription = "Аватар $senderName",
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Text(
+                                        senderProfile?.name?.firstOrNull()?.uppercase() ?: "N",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(Modifier.width(30.dp))
+                        }
+                        Spacer(Modifier.width(7.dp))
+                    }
+
+                    Column(
+                        modifier = Modifier.widthIn(max = 285.dp),
+                        horizontalAlignment = if (mine) Alignment.End else Alignment.Start
                     ) {
-                        Text(
-                            message.text,
-                            Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
-                            color = Color.White,
-                            fontSize = 14.sp
-                        )
+                        if (!mine && isFirstFromSender) {
+                            Text(
+                                senderName,
+                                color = MutedText,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(start = 4.dp, bottom = 3.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Card(
+                            Modifier
+                                .widthIn(max = 285.dp)
+                                .pointerInput(message.id) {
+                                    detectTapGestures(onLongPress = { selectedMessage = message })
+                                },
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (mine) DeepPurple else Panel
+                            )
+                        ) {
+                            Text(
+                                message.text,
+                                Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                                color = Color.White,
+                                fontSize = 14.sp
+                            )
+                        }
                     }
                 }
             }
