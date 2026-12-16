@@ -2007,8 +2007,8 @@ private fun RingtonePickerContent(
                 Text("♫", color = Purple, fontSize = 25.sp)
                 Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Тихая мелодия NOVYRA", color = SoftWhite, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("По умолчанию", color = MutedText, fontSize = 12.sp)
+                    Text("Тихая мелодия NOVYRA (по умолчанию)", color = SoftWhite, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Встроенная мелодия NOVYRA", color = MutedText, fontSize = 12.sp)
                 }
                 if (selectedUri == null) Text("✓", color = Purple, fontSize = 22.sp)
             }
