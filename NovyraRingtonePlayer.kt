@@ -4,6 +4,9 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.MediaPlayer
+import android.content.Context
+import android.net.Uri
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -12,13 +15,19 @@ import kotlin.math.sin
  * Оригинальная синтезированная мелодия входящего вызова NOVYRA.
  * Не использует мелодии или звуки из памяти телефона.
  */
-class NovyraRingtonePlayer {
+class NovyraRingtonePlayer(
+    private val context: Context,
+    private val customRingtoneUri: Uri? = null
+) {
 
     @Volatile
     private var running = false
 
     @Volatile
     private var audioTrack: AudioTrack? = null
+
+    @Volatile
+    private var mediaPlayer: MediaPlayer? = null
 
     private var worker: Thread? = null
 
@@ -30,6 +39,28 @@ class NovyraRingtonePlayer {
         worker = Thread({
             var track: AudioTrack? = null
             try {
+                if (customRingtoneUri != null) {
+                    val player = MediaPlayer()
+                    mediaPlayer = player
+                    player.setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                    player.isLooping = true
+                    player.setDataSource(context, customRingtoneUri)
+                    player.prepare()
+                    if (running) {
+                        player.setVolume(1.0f, 1.0f)
+                        player.start()
+                    } else {
+                        player.release()
+                        mediaPlayer = null
+                    }
+                    return@Thread
+                }
+
                 val samples = createMelody()
                 if (!running) return@Thread
 
@@ -65,6 +96,11 @@ class NovyraRingtonePlayer {
                 } catch (_: Exception) {
                 }
                 audioTrack = null
+                try {
+                    mediaPlayer?.release()
+                } catch (_: Exception) {
+                }
+                mediaPlayer = null
             }
         }, "NOVYRA-Ringtone").apply {
             isDaemon = true
@@ -77,6 +113,8 @@ class NovyraRingtonePlayer {
         running = false
         val player = audioTrack
         audioTrack = null
+        val customPlayer = mediaPlayer
+        mediaPlayer = null
 
         try {
             player?.pause()
@@ -87,6 +125,15 @@ class NovyraRingtonePlayer {
 
         try {
             player?.release()
+        } catch (_: Exception) {
+        }
+
+        try {
+            customPlayer?.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            customPlayer?.release()
         } catch (_: Exception) {
         }
 
