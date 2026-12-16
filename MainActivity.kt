@@ -1932,8 +1932,6 @@ private fun MessageDeleteDialog(
 }
 
 @Composable
-
-@Composable
 private fun CallActionIcon(isVideo: Boolean) {
     Canvas(Modifier.size(23.dp)) {
         val strokeWidth = size.minDimension * 0.095f
@@ -2019,6 +2017,7 @@ private fun CallActionIcon(isVideo: Boolean) {
     }
 }
 
+@Composable
 private fun ChatScreen(
     friend: Friend,
     myUid: String,
