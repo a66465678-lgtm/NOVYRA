@@ -95,68 +95,60 @@ class NovyraRingtonePlayer {
     }
 
     private fun createMelody(): ShortArray {
+        // Спокойная оригинальная мелодия NOVYRA в мягком фортепианном стиле.
+        // Более низкие ноты, плавные атака и затухание, без резких басовых ударов.
         val notes = listOf(
-            Note(659.25, 0.19), // E5
-            Note(783.99, 0.19), // G5
-            Note(987.77, 0.24), // B5
-            Note(1318.51, 0.34), // E6
-            Note(1174.66, 0.18), // D6
-            Note(987.77, 0.18), // B5
-            Note(783.99, 0.28), // G5
-            Note(1046.50, 0.19), // C6
-            Note(1318.51, 0.19), // E6
-            Note(1567.98, 0.32), // G6
-            Note(1318.51, 0.19), // E6
-            Note(1174.66, 0.19), // D6
-            Note(987.77, 0.28), // B5
-            Note(783.99, 0.38)  // G5
+            Note(329.63, 0.46), // E4
+            Note(392.00, 0.46), // G4
+            Note(523.25, 0.62), // C5
+            Note(392.00, 0.48), // G4
+            Note(293.66, 0.46), // D4
+            Note(392.00, 0.46), // G4
+            Note(493.88, 0.62), // B4
+            Note(392.00, 0.50), // G4
+            Note(329.63, 0.46), // E4
+            Note(440.00, 0.46), // A4
+            Note(523.25, 0.62), // C5
+            Note(440.00, 0.50), // A4
+            Note(392.00, 0.46), // G4
+            Note(329.63, 0.46), // E4
+            Note(293.66, 0.50), // D4
+            Note(261.63, 0.82)  // C4
         )
 
-        val gap = 0.025
-        val totalSeconds = notes.sumOf { it.duration + gap } + 0.22
+        val gap = 0.055
+        val totalSeconds = notes.sumOf { it.duration + gap } + 0.65
         val output = ShortArray((totalSeconds * SAMPLE_RATE).toInt())
         var cursor = 0
 
-        notes.forEachIndexed { index, note ->
+        notes.forEach { note ->
             val count = (note.duration * SAMPLE_RATE).toInt()
-            val nextFrequency = notes.getOrNull(index + 1)?.frequency ?: note.frequency
-            val chordFrequency = when (index % 4) {
-                0 -> note.frequency / 2.0
-                1 -> note.frequency * 1.25
-                2 -> note.frequency / 2.0
-                else -> note.frequency * 1.5
-            }
 
             for (i in 0 until count) {
                 val t = i.toDouble() / SAMPLE_RATE
                 val progress = i.toDouble() / count
-                val attack = (progress / 0.10).coerceIn(0.0, 1.0)
-                val decay = exp(-3.2 * progress)
-                val release = ((1.0 - progress) / 0.12).coerceIn(0.0, 1.0)
+
+                // Мягкое начало и естественное затухание, напоминающее тихую клавишу пианино.
+                val attack = (progress / 0.09).coerceIn(0.0, 1.0)
+                val decay = exp(-2.0 * progress)
+                val release = ((1.0 - progress) / 0.18).coerceIn(0.0, 1.0)
                 val envelope = attack * decay * release
 
-                // Мягкий переход высоты тона придаёт мелодии электронный характер.
-                val frequency = note.frequency +
-                    (nextFrequency - note.frequency) * progress * 0.035
+                val fundamental = sin(2.0 * PI * note.frequency * t) * 0.72
+                val secondHarmonic = sin(2.0 * PI * note.frequency * 2.0 * t) * 0.18
+                val thirdHarmonic = sin(2.0 * PI * note.frequency * 3.0 * t) * 0.055
+                val softBody = sin(2.0 * PI * (note.frequency / 2.0) * t) * 0.08
 
-                val bell = sin(2.0 * PI * frequency * t) * 0.58 +
-                    sin(2.0 * PI * frequency * 2.01 * t) * 0.22 +
-                    sin(2.0 * PI * frequency * 3.97 * t) * 0.10
+                val value = ((fundamental + secondHarmonic + thirdHarmonic + softBody)
+                    * envelope * 0.52).coerceIn(-1.0, 1.0)
 
-                val warmLayer = sin(2.0 * PI * chordFrequency * t) * 0.17
-                val bassPulse = sin(2.0 * PI * 110.0 * t) *
-                    (0.035 * (1.0 - progress))
-
-                val value = ((bell + warmLayer + bassPulse) * envelope * 0.72)
-                    .coerceIn(-1.0, 1.0)
                 output[cursor++] = (value * Short.MAX_VALUE).toInt().toShort()
             }
 
-            val silence = (gap * SAMPLE_RATE).toInt()
-            cursor += silence
+            cursor += (gap * SAMPLE_RATE).toInt()
         }
 
-        return if (cursor == output.size) output else output.copyOf(cursor.coerceAtMost(output.size))
+        return output
     }
 
     private data class Note(
