@@ -19,7 +19,8 @@ data class GroupChatMessage(
     val id: String = "",
     val senderUid: String = "",
     val text: String = "",
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val deletedFor: List<String> = emptyList()
 )
 
 class GroupChatRepository(
@@ -144,7 +145,9 @@ class GroupChatRepository(
                             senderUid = d.getString("senderUid").orEmpty(),
                             text = d.getString("text").orEmpty(),
                             createdAt = d.getTimestamp("createdAt")
-                                ?.toDate()?.time ?: 0L
+                                ?.toDate()?.time ?: 0L,
+                            deletedFor = (d.get("deletedFor") as? List<*>)
+                                ?.filterIsInstance<String>().orEmpty()
                         )
                     }
                     .orEmpty()
@@ -218,5 +221,44 @@ class GroupChatRepository(
             .addOnFailureListener { error ->
                 onResult(Result.failure(error))
             }
+    }
+    fun deleteForMe(
+        groupId: String,
+        message: GroupChatMessage,
+        myUid: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        if (myUid.isBlank() || message.id.isBlank()) {
+            onResult(Result.failure(IllegalArgumentException("Не удалось определить сообщение.")))
+            return
+        }
+
+        groups.document(groupId).collection("messages").document(message.id)
+            .update("deletedFor", FieldValue.arrayUnion(myUid))
+            .addOnSuccessListener { onResult(Result.success(Unit)) }
+            .addOnFailureListener { onResult(Result.failure(it)) }
+    }
+
+    fun deleteForEveryone(
+        groupId: String,
+        message: GroupChatMessage,
+        myUid: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        if (myUid.isBlank() || message.senderUid != myUid) {
+            onResult(Result.failure(SecurityException("Можно удалить у всех только своё сообщение.")))
+            return
+        }
+        if (message.createdAt <= 0L ||
+            System.currentTimeMillis() - message.createdAt > 24L * 60L * 60L * 1000L
+        ) {
+            onResult(Result.failure(IllegalStateException("Прошло больше 24 часов. Удаление у всех недоступно.")))
+            return
+        }
+
+        groups.document(groupId).collection("messages").document(message.id)
+            .delete()
+            .addOnSuccessListener { onResult(Result.success(Unit)) }
+            .addOnFailureListener { onResult(Result.failure(it)) }
     }
 }
