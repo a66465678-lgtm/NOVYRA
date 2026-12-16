@@ -179,6 +179,124 @@ service cloud.firestore {
       }
     }
 
+    // VOICE AND VIDEO CALL SIGNALING
+    function isCallParticipant() {
+      return signedIn()
+        && (
+          request.auth.uid == resource.data.callerUid
+          || request.auth.uid == resource.data.calleeUid
+        );
+    }
+
+    match /calls/{callId} {
+      // Only the two users in the associated personal chat can create a call.
+      allow create: if signedIn()
+        && request.resource.data.callerUid == request.auth.uid
+        && request.resource.data.calleeUid is string
+        && request.resource.data.calleeUid != request.auth.uid
+        && request.resource.data.chatId is string
+        && request.auth.uid in get(
+          /databases/$(database)/documents/chats/$(request.resource.data.chatId)
+        ).data.participants
+        && request.resource.data.calleeUid in get(
+          /databases/$(database)/documents/chats/$(request.resource.data.chatId)
+        ).data.participants
+        && request.resource.data.status == "ringing"
+        && request.resource.data.offer.type == "offer"
+        && request.resource.data.offer.sdp is string
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.keys().hasOnly([
+          "callerUid", "calleeUid", "chatId", "status", "createdAt", "offer"
+        ]);
+
+      allow read: if isCallParticipant();
+
+      // The callee may accept/reject; either participant may cancel/end.
+      allow update: if isCallParticipant()
+        && request.resource.data.callerUid == resource.data.callerUid
+        && request.resource.data.calleeUid == resource.data.calleeUid
+        && request.resource.data.chatId == resource.data.chatId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          (
+            request.auth.uid == resource.data.calleeUid
+            && resource.data.status == "ringing"
+            && request.resource.data.status == "accepted"
+            && request.resource.data.answer.type == "answer"
+            && request.resource.data.answer.sdp is string
+            && request.resource.data.answeredAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["status", "answer", "answeredAt"])
+          )
+          ||
+          (
+            (
+              (request.auth.uid == resource.data.callerUid
+                && resource.data.status == "ringing"
+                && request.resource.data.status == "cancelled")
+              ||
+              (request.auth.uid == resource.data.calleeUid
+                && resource.data.status == "ringing"
+                && request.resource.data.status == "rejected")
+              ||
+              (
+                request.auth.uid in [
+                  resource.data.callerUid,
+                  resource.data.calleeUid
+                ]
+                && resource.data.status == "accepted"
+                && request.resource.data.status == "ended"
+              )
+            )
+            && request.resource.data.endedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["status", "endedAt"])
+          )
+        );
+
+      allow delete: if false;
+
+      // Each side writes only its own ICE candidates; both call participants
+      // can read candidates from the other side.
+      match /callerCandidates/{candidateId} {
+        allow read: if isCallParticipant();
+        allow create: if isCallParticipant()
+          && request.auth.uid == get(
+            /databases/$(database)/documents/calls/$(callId)
+          ).data.callerUid
+          && request.resource.data.candidate is string
+          && request.resource.data.sdpMLineIndex is int
+          && (
+            !("sdpMid" in request.resource.data)
+            || request.resource.data.sdpMid == null
+            || request.resource.data.sdpMid is string
+          )
+          && request.resource.data.keys().hasOnly([
+            "candidate", "sdpMid", "sdpMLineIndex"
+          ]);
+        allow update, delete: if false;
+      }
+
+      match /calleeCandidates/{candidateId} {
+        allow read: if isCallParticipant();
+        allow create: if isCallParticipant()
+          && request.auth.uid == get(
+            /databases/$(database)/documents/calls/$(callId)
+          ).data.calleeUid
+          && request.resource.data.candidate is string
+          && request.resource.data.sdpMLineIndex is int
+          && (
+            !("sdpMid" in request.resource.data)
+            || request.resource.data.sdpMid == null
+            || request.resource.data.sdpMid is string
+          )
+          && request.resource.data.keys().hasOnly([
+            "candidate", "sdpMid", "sdpMLineIndex"
+          ]);
+        allow update, delete: if false;
+      }
+    }
+
     // GROUP CHATS
     match /groups/{groupId} {
       allow read: if signedIn()
