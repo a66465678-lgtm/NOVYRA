@@ -28,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -2116,7 +2115,6 @@ private fun ChatScreen(
     var errorMessage by remember(chatId) { mutableStateOf("") }
     var sending by remember(chatId) { mutableStateOf(false) }
     var selectedMessage by remember(chatId) { mutableStateOf<ChatMessage?>(null) }
-    var showStickerPicker by remember(chatId) { mutableStateOf(false) }
     val listState = rememberLazyListState()
     var hasInitiallyPositioned by remember(chatId) { mutableStateOf(false) }
     val callPermissionLauncher = rememberLauncherForActivityResult(
@@ -2274,9 +2272,11 @@ private fun ChatScreen(
                             containerColor = if (isMine) DeepPurple else Panel
                         )
                     ) {
-                        NovyraStickerOrText(
-                            text = chatMessage.text,
-                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
+                        Text(
+                            chatMessage.text,
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                            color = Color.White,
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -2288,41 +2288,12 @@ private fun ChatScreen(
             Spacer(Modifier.height(6.dp))
         }
 
-        if (showStickerPicker) {
-            NovyraStickerPicker(
-                onDismiss = { showStickerPicker = false },
-                onStickerSelected = { categoryIndex, stickerIndex ->
-                    val stickerMessage = novyraStickerMarker(categoryIndex, stickerIndex)
-                    if (!sending) {
-                        sending = true
-                        repository.sendMessage(
-                            myUid = myUid,
-                            friendUid = friend.uid,
-                            text = stickerMessage
-                        ) { result ->
-                            sending = false
-                            result.onSuccess { errorMessage = "" }
-                                .onFailure { errorMessage = it.localizedMessage ?: "Не удалось отправить стикер." }
-                        }
-                    }
-                    showStickerPicker = false
-                }
-            )
-            Spacer(Modifier.height(8.dp))
-        }
-
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = { showStickerPicker = !showStickerPicker },
-                modifier = Modifier.size(44.dp)
-            ) {
-                Text("😊", fontSize = 25.sp)
-            }
             OutlinedTextField(
                 value = messageText,
                 onValueChange = { messageText = it.take(4000) },
@@ -2410,7 +2381,6 @@ private fun GroupChatScreen(
     var error by remember(group.id) { mutableStateOf("") }
     var sending by remember(group.id) { mutableStateOf(false) }
     var selectedMessage by remember(group.id) { mutableStateOf<GroupChatMessage?>(null) }
-    var showStickerPicker by remember(group.id) { mutableStateOf(false) }
     val listState = rememberLazyListState()
     var hasInitiallyPositioned by remember(group.id) { mutableStateOf(false) }
     val firestore = remember { FirebaseFirestore.getInstance() }
@@ -2615,9 +2585,11 @@ private fun GroupChatScreen(
                                     containerColor = if (mine) DeepPurple else Panel
                                 )
                             ) {
-                                NovyraStickerOrText(
-                                    text = message.text,
-                                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
+                                Text(
+                                    message.text,
+                                    Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                                    color = Color.White,
+                                    fontSize = 14.sp
                                 )
                             }
                         }
@@ -2630,35 +2602,10 @@ private fun GroupChatScreen(
             Text(error, color = Color(0xFFFF9EAE), fontSize = 12.sp)
         }
 
-        if (showStickerPicker) {
-            NovyraStickerPicker(
-                onDismiss = { showStickerPicker = false },
-                onStickerSelected = { categoryIndex, stickerIndex ->
-                    val stickerMessage = novyraStickerMarker(categoryIndex, stickerIndex)
-                    if (!sending) {
-                        sending = true
-                        repository.sendMessage(group, myUid, stickerMessage) { result ->
-                            sending = false
-                            result.onSuccess { error = "" }
-                                .onFailure { error = it.localizedMessage ?: "Не удалось отправить стикер." }
-                        }
-                    }
-                    showStickerPicker = false
-                }
-            )
-            Spacer(Modifier.height(8.dp))
-        }
-
         Row(
             Modifier.fillMaxWidth().padding(bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
-                onClick = { showStickerPicker = !showStickerPicker },
-                modifier = Modifier.size(44.dp)
-            ) {
-                Text("😊", fontSize = 25.sp)
-            }
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it.take(4000) },
