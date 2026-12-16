@@ -2839,7 +2839,7 @@ private fun ChatScreen(
     }
 
     val visibleMessages = remember(messages, myUid) {
-        messages.filterNot { myUid in it.deletedFor }
+        messages.filter { it.type == "missed_call" || myUid !in it.deletedFor }
     }
 
     LaunchedEffect(chatId, visibleMessages.size) {
@@ -3179,7 +3179,7 @@ private fun GroupChatScreen(
     }
 
     val visibleMessages = remember(messages, myUid) {
-        messages.filterNot { myUid in it.deletedFor }
+        messages.filter { it.type == "missed_call" || myUid !in it.deletedFor }
     }
 
     LaunchedEffect(visibleMessages) {
