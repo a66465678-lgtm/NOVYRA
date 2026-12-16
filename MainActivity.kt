@@ -2241,7 +2241,7 @@ private fun GroupChatScreen(
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
-                    verticalAlignment = Alignment.Bottom
+                    verticalAlignment = Alignment.Top
                 ) {
                     if (!mine) {
                         if (isFirstFromSender) {
