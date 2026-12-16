@@ -21,6 +21,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -1855,6 +1857,46 @@ private fun FriendRow(
     }
 }
 
+
+@Composable
+private fun MessageDeleteDialog(
+    isMine: Boolean,
+    canDeleteForEveryone: Boolean,
+    onDeleteForMe: () -> Unit,
+    onDeleteForEveryone: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Удалить сообщение?", color = SoftWhite) },
+        text = {
+            Text(
+                if (isMine) "Выберите, у кого удалить это сообщение."
+                else "Сообщение будет скрыто только у вас.",
+                color = MutedText
+            )
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                if (isMine && canDeleteForEveryone) {
+                    TextButton(onClick = onDeleteForEveryone) {
+                        Text("Удалить у всех", color = Color(0xFFFF7B86))
+                    }
+                }
+                TextButton(onClick = onDeleteForMe) {
+                    Text("Удалить у меня", color = Purple)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Отмена", color = MutedText)
+                }
+            }
+        },
+        containerColor = Panel,
+        titleContentColor = SoftWhite,
+        textContentColor = MutedText
+    )
+}
+
 @Composable
 private fun ChatScreen(
     friend: Friend,
@@ -1872,6 +1914,7 @@ private fun ChatScreen(
     var messageText by remember(chatId) { mutableStateOf("") }
     var errorMessage by remember(chatId) { mutableStateOf("") }
     var sending by remember(chatId) { mutableStateOf(false) }
+    var selectedMessage by remember(chatId) { mutableStateOf<ChatMessage?>(null) }
     val listState = rememberLazyListState()
 
     DisposableEffect(chatId) {
@@ -1957,6 +2000,8 @@ private fun ChatScreen(
 
         HorizontalDivider(color = Panel)
 
+        val visibleMessages = messages.filterNot { myUid in it.deletedFor }
+
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
@@ -1965,14 +2010,18 @@ private fun ChatScreen(
             contentPadding = PaddingValues(vertical = 15.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            items(messages, key = { it.id }) { chatMessage ->
+            items(visibleMessages, key = { it.id }) { chatMessage ->
                 val isMine = chatMessage.senderUid == myUid
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
                 ) {
                     Card(
-                        modifier = Modifier.widthIn(max = 285.dp),
+                        modifier = Modifier
+                            .widthIn(max = 285.dp)
+                            .pointerInput(chatMessage.id) {
+                                detectTapGestures(onLongPress = { selectedMessage = chatMessage })
+                            },
                         shape = RoundedCornerShape(
                             topStart = 19.dp,
                             topEnd = 19.dp,
@@ -2054,6 +2103,28 @@ private fun ChatScreen(
             }
         }
     }
+        selectedMessage?.let { message ->
+            val canDeleteForEveryone = message.createdAt > 0L &&
+                System.currentTimeMillis() - message.createdAt <= 24L * 60L * 60L * 1000L
+            MessageDeleteDialog(
+                isMine = message.senderUid == myUid,
+                canDeleteForEveryone = canDeleteForEveryone,
+                onDeleteForMe = {
+                    repository.deleteForMe(chatId, message, myUid) { result ->
+                        result.onSuccess { selectedMessage = null }
+                            .onFailure { errorMessage = it.localizedMessage ?: "Не удалось удалить сообщение." }
+                    }
+                },
+                onDeleteForEveryone = {
+                    repository.deleteForEveryone(chatId, message, myUid) { result ->
+                        result.onSuccess { selectedMessage = null }
+                            .onFailure { errorMessage = it.localizedMessage ?: "Не удалось удалить сообщение у всех." }
+                    }
+                },
+                onDismiss = { selectedMessage = null }
+            )
+        }
+
 }
 
 @Composable
@@ -2069,6 +2140,7 @@ private fun GroupChatScreen(
     var input by remember(group.id) { mutableStateOf("") }
     var error by remember(group.id) { mutableStateOf("") }
     var sending by remember(group.id) { mutableStateOf(false) }
+    var selectedMessage by remember(group.id) { mutableStateOf<GroupChatMessage?>(null) }
     val listState = rememberLazyListState()
 
     DisposableEffect(group.id) {
@@ -2112,20 +2184,26 @@ private fun GroupChatScreen(
 
         HorizontalDivider(color = Panel)
 
+        val visibleMessages = messages.filterNot { myUid in it.deletedFor }
+
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             state = listState,
             contentPadding = PaddingValues(vertical = 15.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            items(messages, key = { it.id }) { message ->
+            items(visibleMessages, key = { it.id }) { message ->
                 val mine = message.senderUid == myUid
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
                 ) {
                     Card(
-                        Modifier.widthIn(max = 285.dp),
+                        Modifier
+                            .widthIn(max = 285.dp)
+                            .pointerInput(message.id) {
+                                detectTapGestures(onLongPress = { selectedMessage = message })
+                            },
                         shape = RoundedCornerShape(18.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = if (mine) DeepPurple else Panel
@@ -2191,6 +2269,28 @@ private fun GroupChatScreen(
             }
         }
     }
+        selectedMessage?.let { message ->
+            val canDeleteForEveryone = message.createdAt > 0L &&
+                System.currentTimeMillis() - message.createdAt <= 24L * 60L * 60L * 1000L
+            MessageDeleteDialog(
+                isMine = message.senderUid == myUid,
+                canDeleteForEveryone = canDeleteForEveryone,
+                onDeleteForMe = {
+                    repository.deleteForMe(group.id, message, myUid) { result ->
+                        result.onSuccess { selectedMessage = null }
+                            .onFailure { error = it.localizedMessage ?: "Не удалось удалить сообщение." }
+                    }
+                },
+                onDeleteForEveryone = {
+                    repository.deleteForEveryone(group.id, message, myUid) { result ->
+                        result.onSuccess { selectedMessage = null }
+                            .onFailure { error = it.localizedMessage ?: "Не удалось удалить сообщение у всех." }
+                    }
+                },
+                onDismiss = { selectedMessage = null }
+            )
+        }
+
 }
 
 @Composable
