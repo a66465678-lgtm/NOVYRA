@@ -2037,21 +2037,15 @@ private fun ChatScreen(
     var selectedMessage by remember(chatId) { mutableStateOf<ChatMessage?>(null) }
     val listState = rememberLazyListState()
     var hasInitiallyPositioned by remember(chatId) { mutableStateOf(false) }
-    var callPermissionMessage by remember(chatId) { mutableStateOf("") }
-
     val callPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        val allGranted = permissions.values.all { it }
-        callPermissionMessage = if (allGranted) {
-            "Разрешения получены. Следующий этап — подключение самого звонка."
-        } else {
-            "Для звонка нужны разрешения на микрофон, а для видео — ещё и на камеру."
+        if (permissions.values.any { !it }) {
+            errorMessage = "Для звонка нужны разрешения на микрофон, а для видео — ещё и на камеру."
         }
     }
 
     fun requestCallPermissions(withVideo: Boolean) {
-        callPermissionMessage = ""
         val requestedPermissions = if (withVideo) {
             arrayOf(
                 Manifest.permission.RECORD_AUDIO,
@@ -2164,15 +2158,6 @@ private fun ChatScreen(
             ) {
                 CallActionIcon(isVideo = true)
             }
-        }
-
-        if (callPermissionMessage.isNotBlank()) {
-            Text(
-                callPermissionMessage,
-                color = MutedText,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(vertical = 5.dp)
-            )
         }
 
         HorizontalDivider(color = Panel)
