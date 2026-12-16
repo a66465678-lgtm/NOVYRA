@@ -52,7 +52,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -1683,31 +1682,6 @@ private fun MainScreen(
         onDispose { listener.remove() }
     }
 
-    // Recover missed-call events even if the recipient was offline when the call ended.
-    DisposableEffect(currentUid) {
-        if (currentUid.isBlank()) return@DisposableEffect onDispose { }
-        val registration = callRepository.observeMissedIncomingCalls(currentUid) { missedCalls ->
-            missedCalls.forEach { call ->
-                val chatId = call.getString("chatId").orEmpty()
-                val callerUid = call.getString("callerUid").orEmpty()
-                val calleeUid = call.getString("calleeUid").orEmpty()
-                val createdAt = call.getTimestamp("createdAt")
-                if (chatId.isNotBlank() && callerUid.isNotBlank() &&
-                    calleeUid == currentUid && createdAt != null
-                ) {
-                    chatRepository.createMissedCallEvent(
-                        callId = call.id,
-                        chatId = chatId,
-                        callerUid = callerUid,
-                        calleeUid = calleeUid,
-                        callCreatedAt = createdAt
-                    )
-                }
-            }
-        }
-        onDispose { registration.remove() }
-    }
-
     DisposableEffect(currentUid) {
         if (currentUid.isBlank()) return@DisposableEffect onDispose { }
         val registration = groupChatRepository.listenMyGroups(
@@ -2841,7 +2815,7 @@ private fun ChatScreen(
     }
 
     val visibleMessages = remember(messages, myUid) {
-        messages.filter { it.type == "missed_call" || myUid !in it.deletedFor }
+        messages.filterNot { myUid in it.deletedFor }
     }
 
     val isNearBottom by remember {
@@ -2947,75 +2921,42 @@ private fun ChatScreen(
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             items(visibleMessages, key = { it.id }) { chatMessage ->
-                if (chatMessage.type == "missed_call") {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Column(
+                val isMine = chatMessage.senderUid == myUid
+                val sticker = remember(chatMessage.text) {
+                    decodeStickerMessage(chatMessage.text)
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
+                ) {
+                    if (sticker != null) {
+                        ChatStickerBubble(
+                            sticker = sticker,
+                            onLongPress = { selectedMessage = chatMessage }
+                        )
+                    } else {
+                        Card(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Panel)
-                                .padding(horizontal = 18.dp, vertical = 11.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .widthIn(max = 285.dp)
+                                .pointerInput(chatMessage.id) {
+                                    detectTapGestures(onLongPress = { selectedMessage = chatMessage })
+                                },
+                            shape = RoundedCornerShape(
+                                topStart = 19.dp,
+                                topEnd = 19.dp,
+                                bottomStart = if (isMine) 19.dp else 5.dp,
+                                bottomEnd = if (isMine) 5.dp else 19.dp
+                            ),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isMine) DeepPurple else Panel
+                            )
                         ) {
                             Text(
-                                "↙  Пропущенный звонок от " +
-                                    listOf(friend.name, friend.surname)
-                                        .filter { it.isNotBlank() }
-                                        .joinToString(" ").ifBlank { "собеседника" },
-                                color = Color(0xFFFF8B98),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
+                                chatMessage.text,
+                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                                color = Color.White,
+                                fontSize = 14.sp
                             )
-                            Text(
-                                android.text.format.DateFormat.format(
-                                    "HH:mm",
-                                    java.util.Date(chatMessage.createdAt)
-                                ).toString(),
-                                color = MutedText,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-                } else {
-                    val isMine = chatMessage.senderUid == myUid
-                    val sticker = remember(chatMessage.text) {
-                        decodeStickerMessage(chatMessage.text)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
-                    ) {
-                        if (sticker != null) {
-                            ChatStickerBubble(
-                                sticker = sticker,
-                                onLongPress = { selectedMessage = chatMessage }
-                            )
-                        } else {
-                            Card(
-                                modifier = Modifier
-                                    .widthIn(max = 285.dp)
-                                    .pointerInput(chatMessage.id) {
-                                        detectTapGestures(onLongPress = { selectedMessage = chatMessage })
-                                    },
-                                shape = RoundedCornerShape(
-                                    topStart = 19.dp,
-                                    topEnd = 19.dp,
-                                    bottomStart = if (isMine) 19.dp else 5.dp,
-                                    bottomEnd = if (isMine) 5.dp else 19.dp
-                                ),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isMine) DeepPurple else Panel
-                                )
-                            ) {
-                                Text(
-                                    chatMessage.text,
-                                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
-                                    color = Color.White,
-                                    fontSize = 14.sp
-                                )
-                            }
                         }
                     }
                 }
@@ -3211,7 +3152,7 @@ private fun GroupChatScreen(
     }
 
     val visibleMessages = remember(messages, myUid) {
-        messages.filter { it.type == "missed_call" || myUid !in it.deletedFor }
+        messages.filterNot { myUid in it.deletedFor }
     }
 
     LaunchedEffect(visibleMessages) {
