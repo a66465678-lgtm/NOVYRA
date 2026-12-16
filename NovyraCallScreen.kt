@@ -1,6 +1,10 @@
 package com.example.novyra
 
+import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.media.ToneGenerator
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -9,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,8 +47,66 @@ fun NovyraCallScreen(
     onToggleMicrophone: (Boolean) -> Unit = {},
     onToggleSpeaker: (Boolean) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val tone = remember { ToneGenerator(AudioManager.STREAM_RING, 55) }
     var seconds by remember { mutableIntStateOf(0) }
+
+    // На стороне получателя используем системную мелодию звонка устройства.
+    // Она зациклена и прекращается при ответе, отклонении или отмене вызова.
+    DisposableEffect(status, context) {
+        var ringtonePlayer: MediaPlayer? = null
+
+        if (status == "incoming") {
+            val ringtoneUri =
+                RingtoneManager.getActualDefaultRingtoneUri(
+                    context,
+                    RingtoneManager.TYPE_RINGTONE
+                ) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+
+            if (ringtoneUri != null) {
+                try {
+                    ringtonePlayer = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build()
+                        )
+                        setDataSource(context, ringtoneUri)
+                        isLooping = true
+                        setOnPreparedListener { player ->
+                            try {
+                                player.start()
+                            } catch (_: IllegalStateException) {
+                            }
+                        }
+                        setOnErrorListener { player, _, _ ->
+                            try {
+                                player.release()
+                            } catch (_: Exception) {
+                            }
+                            true
+                        }
+                        prepareAsync()
+                    }
+                } catch (_: Exception) {
+                    ringtonePlayer?.release()
+                    ringtonePlayer = null
+                }
+            }
+        }
+
+        onDispose {
+            ringtonePlayer?.let { player ->
+                try {
+                    player.setOnPreparedListener(null)
+                    player.setOnErrorListener(null)
+                    player.release()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
     var microphoneEnabled by remember { mutableStateOf(true) }
     var speakerEnabled by remember { mutableStateOf(false) }
 
@@ -55,7 +118,10 @@ fun NovyraCallScreen(
         seconds = 0
         tone.stopTone()
         when (status) {
-            "incoming", "ringing", "calling" -> while (true) {
+            // Для входящего вызова играет системная мелодия через MediaPlayer.
+            "incoming" -> Unit
+            // Вызывающий слышит сигнал ожидания ответа.
+            "ringing", "calling" -> while (true) {
                 tone.startTone(ToneGenerator.TONE_SUP_RINGTONE, 1150)
                 delay(2600)
             }
