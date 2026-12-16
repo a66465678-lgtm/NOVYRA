@@ -5,6 +5,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import android.util.Log
 
 data class ChatMessage(
     val id: String = "",
@@ -131,12 +132,19 @@ class ChatRepository(
                 )
                 batch.commit()
                     .addOnSuccessListener {
+                        Log.i("NOVYRA_MISSED_CALL", "Missed-call event saved: $callId")
                         PushNotificationSender.send(
                             type = "chat",
                             chatId = chatId,
                             messageId = messageRef.id
                         )
                     }
+                    .addOnFailureListener { error ->
+                        Log.e("NOVYRA_MISSED_CALL", "Could not save missed-call event. Check Firestore rules.", error)
+                    }
+            }
+            .addOnFailureListener { error ->
+                Log.e("NOVYRA_MISSED_CALL", "Could not check existing missed-call event.", error)
             }
     }
 
