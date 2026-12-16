@@ -47,8 +47,8 @@ object PushNotificationSender {
                         connection =
                             (URL(WORKER_URL).openConnection() as HttpURLConnection).apply {
                                 requestMethod = "POST"
-                                connectTimeout = 15000
-                                readTimeout = 15000
+                                connectTimeout = 30000
+                                readTimeout = 60000
                                 doOutput = true
                                 setRequestProperty(
                                     "Content-Type",
@@ -67,11 +67,17 @@ object PushNotificationSender {
                         }
 
                         val status = connection.responseCode
+                        val responseText = try {
+                            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                            stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        } catch (_: Exception) {
+                            ""
+                        }
 
                         if (status in 200..299) {
-                            Log.i(TAG, "Notification request accepted: HTTP $status")
+                            Log.i(TAG, "Notification request accepted: HTTP $status; response=$responseText")
                         } else {
-                            Log.e(TAG, "Worker request failed: HTTP $status")
+                            Log.e(TAG, "Worker request failed: HTTP $status; response=$responseText")
                         }
 
                     } catch (error: Exception) {
