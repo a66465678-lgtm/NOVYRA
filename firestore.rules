@@ -259,8 +259,12 @@ service cloud.firestore {
       // Each side writes only its own ICE candidates; both call participants
       // can read candidates from the other side.
       match /callerCandidates/{candidateId} {
-        allow read: if isCallParticipant();
-        allow create: if isCallParticipant()
+        allow read: if signedIn()
+          && request.auth.uid in [
+            get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,
+            get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid
+          ];
+        allow create: if signedIn()
           && request.auth.uid == get(
             /databases/$(database)/documents/calls/$(callId)
           ).data.callerUid
@@ -278,8 +282,12 @@ service cloud.firestore {
       }
 
       match /calleeCandidates/{candidateId} {
-        allow read: if isCallParticipant();
-        allow create: if isCallParticipant()
+        allow read: if signedIn()
+          && request.auth.uid in [
+            get(/databases/$(database)/documents/calls/$(callId)).data.callerUid,
+            get(/databases/$(database)/documents/calls/$(callId)).data.calleeUid
+          ];
+        allow create: if signedIn()
           && request.auth.uid == get(
             /databases/$(database)/documents/calls/$(callId)
           ).data.calleeUid
