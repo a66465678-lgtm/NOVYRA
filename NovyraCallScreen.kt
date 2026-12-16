@@ -3,6 +3,7 @@ package com.example.novyra
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -206,47 +207,25 @@ private fun CallRoundButton(
     onClick: () -> Unit
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        androidx.compose.foundation.layout.Box(
+        Box(
             Modifier
                 .size(76.dp)
                 .clip(CircleShape)
-                .background(color),
+                .background(color)
+                .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 symbol,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .wrapContentSize()
-                    .then(Modifier),
                 color = Color.White,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold
-            )
-            androidx.compose.foundation.layout.Box(
-                Modifier
-                    .matchParentSize()
-                    .clip(CircleShape)
-                    .background(Color.Transparent)
-                    .noRippleClickable(onClick),
             )
         }
         Spacer(Modifier.height(10.dp))
         Text(label, color = Color.White, fontSize = 12.sp)
     }
 }
-
-private fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier =
-    this.then(
-        Modifier.clickableWithoutIndication(onClick)
-    )
-
-private fun Modifier.clickableWithoutIndication(onClick: () -> Unit): Modifier =
-    androidx.compose.foundation.clickable(
-        interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(),
-        indication = null,
-        onClick = onClick
-    )
 
 private fun formatCallDuration(totalSeconds: Int): String {
     val minutes = totalSeconds / 60
