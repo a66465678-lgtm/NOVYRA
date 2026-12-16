@@ -52,6 +52,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -2802,6 +2803,7 @@ private fun ChatScreen(
     var showStickerPicker by remember(chatId) { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     var hasInitiallyPositioned by remember(chatId) { mutableStateOf(false) }
     val callPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -3030,7 +3032,7 @@ private fun ChatScreen(
                         .background(Panel)
                         .border(1.dp, Purple.copy(alpha = 0.65f), CircleShape)
                         .clickable {
-                            kotlinx.coroutines.launch {
+                            coroutineScope.launch {
                                 listState.animateScrollToItem(visibleMessages.lastIndex)
                             }
                         },
@@ -3189,6 +3191,7 @@ private fun GroupChatScreen(
     var showStickerPicker by remember(group.id) { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     var hasInitiallyPositioned by remember(group.id) { mutableStateOf(false) }
     val firestore = remember { FirebaseFirestore.getInstance() }
     val senderProfiles = remember(group.id) {
@@ -3437,7 +3440,7 @@ private fun GroupChatScreen(
                         .background(Panel)
                         .border(1.dp, Purple.copy(alpha = 0.65f), CircleShape)
                         .clickable {
-                            kotlinx.coroutines.launch {
+                            coroutineScope.launch {
                                 listState.animateScrollToItem(visibleMessages.lastIndex)
                             }
                         },
