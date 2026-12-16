@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
@@ -1636,6 +1637,9 @@ private fun ChatsContent(
     var showCreateGroup by remember { mutableStateOf(false) }
     var createError by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
+    var groupToLeave by remember { mutableStateOf<GroupChat?>(null) }
+    var leavingGroup by remember { mutableStateOf(false) }
+    var leaveError by remember { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1678,7 +1682,8 @@ private fun ChatsContent(
                         FriendRow(
                             name = group.name,
                             subtitle = group.lastMessage.ifBlank { "Групповая переписка · ${group.memberUids.size} участников" },
-                            onClick = { onOpenGroup(group) }
+                            onClick = { onOpenGroup(group) },
+                            onLongClick = { leaveError = ""; groupToLeave = group }
                         )
                     }
                     item(key = "personal_chats_title") {
@@ -1701,6 +1706,43 @@ private fun ChatsContent(
                 }
             }
         }
+    }
+
+    groupToLeave?.let { group ->
+        AlertDialog(
+            onDismissRequest = { if (!leavingGroup) groupToLeave = null },
+            containerColor = Panel,
+            title = { Text("Выйти из группы?", color = SoftWhite, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("Ты действительно хочешь выйти из группы «${group.name}»? Она исчезнет из твоего списка чатов.", color = MutedText)
+                    if (leaveError.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(leaveError, color = Color(0xFFFF9EAE), fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !leavingGroup,
+                    onClick = {
+                        leavingGroup = true
+                        repository.leaveGroup(group, currentUid) { result ->
+                            leavingGroup = false
+                            result.onSuccess { groupToLeave = null; leaveError = "" }
+                                .onFailure { leaveError = it.localizedMessage ?: "Не удалось выйти из группы." }
+                        }
+                    }
+                ) {
+                    Text(if (leavingGroup) "Выходим…" else "Выйти", color = Color(0xFFFF7B86))
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !leavingGroup, onClick = { groupToLeave = null }) {
+                    Text("Отмена", color = MutedText)
+                }
+            }
+        )
     }
 
     if (showCreateGroup) {
@@ -1778,12 +1820,16 @@ private fun FriendRow(
     name: String,
     subtitle: String,
     avatarUrl: String = "",
-    onClick: () -> Unit = {}
+    onClick: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = { onLongClick?.invoke() }
+            ),
         shape = RoundedCornerShape(19.dp),
         colors = CardDefaults.cardColors(containerColor = Panel)
     ) {
@@ -2227,6 +2273,41 @@ private fun GroupChatScreen(
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             items(visibleMessages, key = { it.id }) { message ->
+                if (message.type == "member_left") {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(29.dp).clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(DeepPurple, Purple))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (message.senderAvatarUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = message.senderAvatarUrl,
+                                    contentDescription = "Аватар ${message.senderName}",
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Text(message.senderName.firstOrNull()?.uppercase() ?: "N",
+                                    color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                listOf(message.senderName, message.senderSurname).filter { it.isNotBlank() }
+                                    .joinToString(" ").ifBlank { "Участник" },
+                                color = MutedText, fontSize = 10.sp, fontWeight = FontWeight.Medium
+                            )
+                            Text("вышел(а) из группы", color = Color(0xFFFF7B86),
+                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                } else {
                 val mine = message.senderUid == myUid
                 val messageIndex = visibleMessages.indexOf(message)
                 val isFirstFromSender = messageIndex == 0 ||
@@ -2309,6 +2390,7 @@ private fun GroupChatScreen(
                             )
                         }
                     }
+                }
                 }
             }
         }
