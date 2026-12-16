@@ -360,7 +360,8 @@ private fun AnimatedStickerVisual(
     size: Dp,
     phaseOffset: Int = 0,
     interactivePop: Boolean = false,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null
 ) {
     var popTrigger by remember { mutableIntStateOf(0) }
 
@@ -428,11 +429,14 @@ private fun AnimatedStickerVisual(
                 )
             )
             .then(
-                if (onClick != null || interactivePop) {
-                    Modifier.clickable {
-                        if (interactivePop) popTrigger++
-                        onClick?.invoke()
-                    }
+                if (onClick != null || interactivePop || onLongClick != null) {
+                    Modifier.combinedClickable(
+                        onClick = {
+                            if (interactivePop) popTrigger++
+                            onClick?.invoke()
+                        },
+                        onLongClick = { onLongClick?.invoke() }
+                    )
                 } else {
                     Modifier
                 }
@@ -467,11 +471,6 @@ private fun ChatStickerBubble(
     Box(
         modifier = Modifier
             .scale(entranceScale)
-            .pointerInput(sticker.id) {
-                detectTapGestures(
-                    onLongPress = { onLongPress() }
-                )
-            }
             .padding(vertical = 2.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -479,7 +478,8 @@ private fun ChatStickerBubble(
             sticker = sticker,
             size = 118.dp,
             phaseOffset = sticker.id.hashCode(),
-            interactivePop = true
+            interactivePop = true,
+            onLongClick = onLongPress
         )
     }
 }
