@@ -33,13 +33,14 @@ class NovyraCallController(
     private var isCaller = false
     private var callAccepted = false
     private var closed = false
+    private var sessionVersion = 0L
     private val pendingLocalCandidates = mutableListOf<IceCandidate>()
 
     private fun publish(state: NovyraCallState) {
         mainHandler.post { if (!closed) onState(state) }
     }
 
-    private fun createClient(withVideo: Boolean): Boolean {
+    private fun createClient(withVideo: Boolean, session: Long): Boolean {
         val rtc = NovyraWebRtcClient(
             context = context,
             onIceCandidate = { candidate ->
@@ -50,9 +51,12 @@ class NovyraCallController(
             },
             onRemoteVideo = { _: VideoTrack -> },
             onConnectionState = { state ->
-                if (state == "CONNECTED") publish(currentState("connected"))
-                else if (state == "FAILED" || state == "DISCONNECTED") {
-                    publish(currentState("connection_lost", "Соединение прервано."))
+                // Игнорируем запоздалые события от уже завершённого WebRTC-соединения.
+                if (session == sessionVersion && !closed) {
+                    if (state == "CONNECTED") publish(currentState("connected"))
+                    else if (state == "FAILED" || state == "DISCONNECTED") {
+                        publish(currentState("connection_lost", "Соединение прервано."))
+                    }
                 }
             }
         )
@@ -72,22 +76,26 @@ class NovyraCallController(
         NovyraCallState(callId, remoteUid, isCaller, status, error)
 
     fun startOutgoing(calleeUid: String, chatId: String) {
+        if (client != null || callId.isNotBlank()) return
         if (myUid.isBlank() || calleeUid.isBlank() || calleeUid == myUid) {
             publish(currentState("error", "Не удалось определить собеседника."))
             return
         }
-        if (!createClient(false)) return
+        val session = ++sessionVersion
+        if (!createClient(false, session)) return
         isCaller = true
         callAccepted = false
         remoteUid = calleeUid
         publish(currentState("calling"))
         client?.createOffer { offer ->
+            if (session != sessionVersion) return@createOffer
             if (offer.isNullOrBlank()) {
                 publish(currentState("error", "Не удалось создать предложение звонка."))
                 cleanup()
                 return@createOffer
             }
             repository.createCall(myUid, calleeUid, chatId, offer) { createdId, error ->
+                if (session != sessionVersion) return@createCall
                 if (error != null || createdId.isNullOrBlank()) {
                     publish(currentState("error", error?.localizedMessage ?: "Не удалось начать звонок."))
                     cleanup()
@@ -103,6 +111,8 @@ class NovyraCallController(
     }
 
     fun acceptIncoming(snapshot: DocumentSnapshot) {
+        if (client != null || callId.isNotBlank()) return
+        val session = ++sessionVersion
         val id = snapshot.id
         val caller = snapshot.getString("callerUid").orEmpty()
         val offer = (snapshot.get("offer") as? Map<*, *>)?.get("sdp") as? String
@@ -115,15 +125,17 @@ class NovyraCallController(
         remoteUid = caller
         isCaller = false
         callAccepted = false
-        if (!createClient(false)) return
+        if (!createClient(false, session)) return
         publish(currentState("connecting"))
         client?.acceptOffer(offer) { answer ->
+            if (session != sessionVersion) return@acceptOffer
             if (answer.isNullOrBlank()) {
                 publish(currentState("error", "Не удалось принять звонок."))
                 cleanup()
                 return@acceptOffer
             }
             repository.acceptCall(id, answer) { error ->
+                if (session != sessionVersion) return@acceptCall
                 if (error != null) {
                     publish(currentState("error", error.localizedMessage ?: "Не удалось подтвердить звонок."))
                     cleanup()
@@ -139,7 +151,10 @@ class NovyraCallController(
 
     private fun observeCallDocument() {
         callListener?.remove()
-        callListener = repository.observeCall(callId) { snapshot ->
+        val observedId = callId
+        val session = sessionVersion
+        callListener = repository.observeCall(observedId) { snapshot ->
+            if (session != sessionVersion || callId != observedId) return@observeCall
             if (snapshot == null || !snapshot.exists()) return@observeCall
             val status = snapshot.getString("status").orEmpty()
             if (isCaller && status == "accepted") {
@@ -156,7 +171,10 @@ class NovyraCallController(
 
     private fun observeRemoteCandidates() {
         iceListener?.remove()
-        iceListener = repository.observeIceCandidates(callId, isCaller) { document ->
+        val observedId = callId
+        val session = sessionVersion
+        iceListener = repository.observeIceCandidates(observedId, isCaller) { document ->
+            if (session != sessionVersion || callId != observedId) return@observeIceCandidates
             val candidate = document.getString("candidate").orEmpty()
             val mid = document.getString("sdpMid")
             val line = (document.getLong("sdpMLineIndex") ?: 0L).toInt()
@@ -218,6 +236,7 @@ class NovyraCallController(
     }
 
     private fun cleanup() {
+        sessionVersion++
         callListener?.remove()
         callListener = null
         iceListener?.remove()
