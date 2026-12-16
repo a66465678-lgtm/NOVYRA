@@ -285,6 +285,10 @@ fun NovyraApp() {
     val requestProfiles = remember {
         mutableStateMapOf<String, UserPreview>()
     }
+    // Avoid duplicate Firestore reads while a request profile is loading.
+    val loadingRequestProfiles = remember {
+        mutableSetOf<String>()
+    }
 
     fun syncCloudProfile() {
         val uid = auth.currentUser?.uid ?: return
@@ -334,16 +338,23 @@ fun NovyraApp() {
                     incomingRequests = requests
 
                     requests.forEach { request ->
-                        if (!requestProfiles.containsKey(request.fromUid)) {
+                        val profileUid = request.fromUid
+                        if (!requestProfiles.containsKey(profileUid) &&
+                            loadingRequestProfiles.add(profileUid)
+                        ) {
                             firestore.collection("users")
-                                .document(request.fromUid)
+                                .document(profileUid)
                                 .get()
                                 .addOnSuccessListener { document ->
-                                    requestProfiles[request.fromUid] = UserPreview(
+                                    requestProfiles[profileUid] = UserPreview(
                                         name = document.getString("name").orEmpty(),
                                         surname = document.getString("surname").orEmpty(),
                                         about = document.getString("about").orEmpty()
                                     )
+                                    loadingRequestProfiles.remove(profileUid)
+                                }
+                                .addOnFailureListener {
+                                    loadingRequestProfiles.remove(profileUid)
                                 }
                         }
                     }
