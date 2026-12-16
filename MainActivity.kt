@@ -12,6 +12,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Context
 import android.net.Uri
+import android.content.Intent
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.view.View
 import android.view.WindowInsets
@@ -691,6 +693,43 @@ fun NovyraApp() {
         mutableStateOf(prefs.getString("theme_name", "NOVYRA Purple") ?: "NOVYRA Purple")
     }
 
+    var incomingRingtoneUri by rememberSaveable {
+        mutableStateOf(prefs.getString("incoming_ringtone_uri", null))
+    }
+    var incomingRingtoneName by rememberSaveable {
+        mutableStateOf(prefs.getString("incoming_ringtone_name", null))
+    }
+
+    val ringtonePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
+
+            val displayName = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+                        } else null
+                    }
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Моя мелодия"
+
+            incomingRingtoneUri = uri.toString()
+            incomingRingtoneName = displayName
+            prefs.edit()
+                .putString("incoming_ringtone_uri", uri.toString())
+                .putString("incoming_ringtone_name", displayName)
+                .apply()
+        }
+    }
+
     LaunchedEffect(selectedThemeName) {
         val selectedTheme = novyraThemes.firstOrNull { it.name == selectedThemeName }
             ?: novyraThemes.first()
@@ -1090,6 +1129,17 @@ fun NovyraApp() {
                     groupChatRepository = groupChatRepository,
                     selectedThemeName = selectedThemeName,
                     onThemeSelected = { selectedThemeName = it },
+                    incomingRingtoneUri = incomingRingtoneUri,
+                    incomingRingtoneName = incomingRingtoneName,
+                    onSelectDefaultRingtone = {
+                        incomingRingtoneUri = null
+                        incomingRingtoneName = null
+                        prefs.edit()
+                            .remove("incoming_ringtone_uri")
+                            .remove("incoming_ringtone_name")
+                            .apply()
+                    },
+                    onAddRingtone = { ringtonePicker.launch(arrayOf("audio/*")) },
                     name = profileName,
                     surname = profileSurname,
                     about = profileAbout,
@@ -1581,6 +1631,10 @@ private fun MainScreen(
     groupChatRepository: GroupChatRepository,
     selectedThemeName: String,
     onThemeSelected: (String) -> Unit,
+    incomingRingtoneUri: String?,
+    incomingRingtoneName: String?,
+    onSelectDefaultRingtone: () -> Unit,
+    onAddRingtone: () -> Unit,
     name: String,
     surname: String,
     about: String,
@@ -1602,6 +1656,7 @@ private fun MainScreen(
     onSignOut: () -> Unit
 ) {
     var showThemePicker by remember { mutableStateOf(false) }
+    var showRingtonePicker by remember { mutableStateOf(false) }
     var selectedFriend by remember { mutableStateOf<Friend?>(null) }
     var selectedGroup by remember { mutableStateOf<GroupChat?>(null) }
     val isChatOpen = selectedFriend != null || selectedGroup != null
@@ -1705,14 +1760,25 @@ private fun MainScreen(
                     )
 
                     "Настройки" -> {
-                        if (showThemePicker) {
+                        if (showRingtonePicker) {
+                            RingtonePickerContent(
+                                selectedUri = incomingRingtoneUri,
+                                selectedName = incomingRingtoneName,
+                                onSelectDefault = onSelectDefaultRingtone,
+                                onAddOwn = onAddRingtone,
+                                onBack = { showRingtonePicker = false }
+                            )
+                        } else if (showThemePicker) {
                             ThemePickerContent(
                                 selectedThemeName = selectedThemeName,
                                 onSelectTheme = onThemeSelected,
                                 onBack = { showThemePicker = false }
                             )
                         } else {
-                            SettingsContent(onOpenThemes = { showThemePicker = true })
+                            SettingsContent(
+                                onOpenThemes = { showThemePicker = true },
+                                onOpenRingtones = { showRingtonePicker = true }
+                            )
                         }
                     }
                 }
@@ -1773,6 +1839,7 @@ private fun MainScreen(
             displayName = shownName,
             avatarUrl = shownAvatar,
             status = "incoming",
+            ringtoneUri = incomingRingtoneUri,
             onAccept = {
                 incomingCall = null
                 callController.acceptIncoming(pendingCall)
@@ -1790,6 +1857,7 @@ private fun MainScreen(
             displayName = shownName,
             avatarUrl = shownAvatar,
             status = callState.status,
+            ringtoneUri = incomingRingtoneUri,
             error = callState.error,
             onAccept = { },
             onReject = { callController.endCall() },
@@ -1830,7 +1898,7 @@ private fun NavigationBarAnimatedIcon(
 }
 
 @Composable
-private fun SettingsContent(onOpenThemes: () -> Unit) {
+private fun SettingsContent(onOpenThemes: () -> Unit, onOpenRingtones: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -1868,6 +1936,128 @@ private fun SettingsContent(onOpenThemes: () -> Unit) {
                     Text("Выбери цвета и стиль всего приложения.", color = MutedText, fontSize = 12.sp)
                 }
                 Text("›", color = Purple, fontSize = 30.sp)
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenRingtones),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(19.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(
+                        Brush.linearGradient(listOf(Purple, DeepPurple))
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("♫", color = Color.White, fontSize = 27.sp)
+                }
+                Spacer(Modifier.width(15.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Своя мелодия", color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Выбери звук для входящих звонков.", color = MutedText, fontSize = 12.sp)
+                }
+                Text("›", color = Purple, fontSize = 30.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RingtonePickerContent(
+    selectedUri: String?,
+    selectedName: String?,
+    onSelectDefault: () -> Unit,
+    onAddOwn: () -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
+            Text("‹  Настройки", color = Purple, fontSize = 14.sp)
+        }
+        Text("Своя мелодия", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("Выбери мелодию, которую будут слышать при входящем звонке.", color = MutedText, fontSize = 12.sp)
+        Spacer(Modifier.height(22.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onSelectDefault),
+            shape = RoundedCornerShape(19.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            border = if (selectedUri == null) BorderStroke(1.5.dp, Purple) else null
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(17.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("♫", color = Purple, fontSize = 25.sp)
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Тихая мелодия NOVYRA", color = SoftWhite, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("По умолчанию", color = MutedText, fontSize = 12.sp)
+                }
+                if (selectedUri == null) Text("✓", color = Purple, fontSize = 22.sp)
+            }
+        }
+
+        if (!selectedUri.isNullOrBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(19.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel),
+                border = BorderStroke(1.5.dp, Purple)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(17.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("♫", color = Purple, fontSize = 25.sp)
+                    Spacer(Modifier.width(13.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(selectedName ?: "Моя мелодия", color = SoftWhite, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Выбрана для входящих звонков", color = MutedText, fontSize = 12.sp)
+                    }
+                    Text("✓", color = Purple, fontSize = 22.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onAddOwn),
+            shape = RoundedCornerShape(19.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(17.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).background(Purple.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("+", color = Purple, fontSize = 27.sp)
+                }
+                Spacer(Modifier.width(13.dp))
+                Column {
+                    Text("Добавить свою", color = SoftWhite, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Выбрать аудиофайл на телефоне", color = MutedText, fontSize = 12.sp)
+                }
             }
         }
     }
