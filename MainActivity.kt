@@ -558,6 +558,7 @@ fun NovyraApp() {
                                     selectedUri.scheme == "content" && uid != null
 
                             fun finishProfileSave(newAvatarUrl: String) {
+                                val profileWasAlreadyComplete = profileComplete
                                 avatarUrl = newAvatarUrl
                                 prefs.edit()
                                     .putString("name", profileName.trim())
@@ -570,7 +571,11 @@ fun NovyraApp() {
                                 profileComplete = true
                                 isEditingProfile = false
                                 message = ""
-                                if (signedIn && uid != null) syncCloudProfile()
+                                // First-time completion is synced by LaunchedEffect.
+                                // Only an already-complete profile needs an immediate sync here.
+                                if (signedIn && uid != null && profileWasAlreadyComplete) {
+                                    syncCloudProfile()
+                                }
                             }
 
                             if (uploadSelectedAvatar) {
