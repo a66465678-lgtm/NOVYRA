@@ -20,7 +20,11 @@ data class GroupChatMessage(
     val senderUid: String = "",
     val text: String = "",
     val createdAt: Long = 0L,
-    val deletedFor: List<String> = emptyList()
+    val deletedFor: List<String> = emptyList(),
+    val type: String = "",
+    val senderName: String = "",
+    val senderSurname: String = "",
+    val senderAvatarUrl: String = ""
 )
 
 class GroupChatRepository(
@@ -147,7 +151,11 @@ class GroupChatRepository(
                             createdAt = d.getTimestamp("createdAt")
                                 ?.toDate()?.time ?: 0L,
                             deletedFor = (d.get("deletedFor") as? List<*>)
-                                ?.filterIsInstance<String>().orEmpty()
+                                ?.filterIsInstance<String>().orEmpty(),
+                            type = d.getString("type").orEmpty(),
+                            senderName = d.getString("senderName").orEmpty(),
+                            senderSurname = d.getString("senderSurname").orEmpty(),
+                            senderAvatarUrl = d.getString("senderAvatarUrl").orEmpty()
                         )
                     }
                     .orEmpty()
@@ -222,6 +230,48 @@ class GroupChatRepository(
                 onResult(Result.failure(error))
             }
     }
+    fun leaveGroup(
+        group: GroupChat,
+        uid: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        if (uid.isBlank() || uid !in group.memberUids) {
+            onResult(Result.failure(SecurityException("Ты уже не состоишь в этой группе.")))
+            return
+        }
+
+        db.collection("users").document(uid).get()
+            .addOnSuccessListener { profile ->
+                val name = profile.getString("name").orEmpty()
+                val surname = profile.getString("surname").orEmpty()
+                val avatarUrl = profile.getString("avatarUrl").orEmpty()
+                val groupRef = groups.document(group.id)
+                val eventRef = groupRef.collection("messages").document()
+                val batch = db.batch()
+
+                batch.update(groupRef, mapOf(
+                    "memberUids" to FieldValue.arrayRemove(uid),
+                    "lastMessage" to "Участник вышел(а) из группы",
+                    "lastSenderUid" to uid,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                ))
+                batch.set(eventRef, mapOf(
+                    "senderUid" to uid,
+                    "senderName" to name,
+                    "senderSurname" to surname,
+                    "senderAvatarUrl" to avatarUrl,
+                    "text" to "вышел(а) из группы",
+                    "type" to "member_left",
+                    "createdAt" to FieldValue.serverTimestamp()
+                ))
+
+                batch.commit()
+                    .addOnSuccessListener { onResult(Result.success(Unit)) }
+                    .addOnFailureListener { onResult(Result.failure(it)) }
+            }
+            .addOnFailureListener { onResult(Result.failure(it)) }
+    }
+
     fun deleteForMe(
         groupId: String,
         message: GroupChatMessage,
