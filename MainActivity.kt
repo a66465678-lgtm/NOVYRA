@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.example.novyra.ui.theme.NOVYRATheme
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.storage.FirebaseStorage
 import coil.compose.AsyncImage
 import androidx.compose.animation.core.animateFloatAsState
@@ -1135,6 +1136,25 @@ private fun MainScreen(
     val isChatOpen = selectedFriend != null || selectedGroup != null
     var groups by remember { mutableStateOf<List<GroupChat>>(emptyList()) }
     var groupsError by remember { mutableStateOf("") }
+    var callState by remember { mutableStateOf(NovyraCallState()) }
+    var incomingCall by remember { mutableStateOf<DocumentSnapshot?>(null) }
+    val context = LocalContext.current
+    val callRepository = remember { CallRepository() }
+    val callController = remember(context, currentUid) {
+        NovyraCallController(context, currentUid, callRepository) { callState = it }
+    }
+
+    DisposableEffect(callController) {
+        onDispose { callController.dispose() }
+    }
+
+    DisposableEffect(currentUid) {
+        if (currentUid.isBlank()) return@DisposableEffect onDispose { }
+        val listener = callRepository.observeIncomingCalls(currentUid) { calls ->
+            incomingCall = calls.firstOrNull()
+        }
+        onDispose { listener.remove() }
+    }
 
     DisposableEffect(currentUid) {
         if (currentUid.isBlank()) return@DisposableEffect onDispose { }
@@ -1166,7 +1186,13 @@ private fun MainScreen(
                     friend = openedFriend,
                     myUid = currentUid,
                     repository = chatRepository,
-                    onBack = { selectedFriend = null }
+                    onBack = { selectedFriend = null },
+                    onStartCall = { friend ->
+                        callController.startOutgoing(
+                            calleeUid = friend.uid,
+                            chatId = chatRepository.getChatId(currentUid, friend.uid)
+                        )
+                    }
                 )
             } else {
                 when (selectedTab) {
@@ -1258,6 +1284,72 @@ private fun MainScreen(
                 }
             }
         }
+    }
+
+
+    val pendingCall = incomingCall
+    if (pendingCall != null && callState.status == "idle") {
+        val callerUid = pendingCall.getString("callerUid").orEmpty()
+        val caller = friends.firstOrNull { it.uid == callerUid }
+        val callerName = listOf(caller?.name.orEmpty(), caller?.surname.orEmpty())
+            .filter { it.isNotBlank() }.joinToString(" ")
+            .ifBlank { "Пользователь NOVYRA" }
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Входящий звонок", color = SoftWhite) },
+            text = { Text("$callerName звонит тебе.", color = MutedText) },
+            confirmButton = {
+                TextButton(onClick = {
+                    incomingCall = null
+                    callController.acceptIncoming(pendingCall)
+                }) { Text("Принять", color = Color(0xFF67D995)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    callController.rejectIncoming(pendingCall)
+                    incomingCall = null
+                }) { Text("Отклонить", color = Color(0xFFFF7B86)) }
+            },
+            containerColor = Panel
+        )
+    }
+
+    if (callState.status != "idle") {
+        val terminal = callState.status == "ended" || callState.status == "error"
+        val title = when (callState.status) {
+            "calling" -> "Вызов"
+            "ringing" -> "Вызов отправлен"
+            "connecting" -> "Подключение"
+            "connected" -> "Звонок"
+            "connection_lost" -> "Связь прервана"
+            "error" -> "Ошибка звонка"
+            "ended" -> "Звонок завершён"
+            else -> "Звонок"
+        }
+        val description = when (callState.status) {
+            "calling" -> "Подготавливаем соединение…"
+            "ringing" -> "Ожидаем ответа собеседника…"
+            "connecting" -> "Устанавливаем соединение…"
+            "connected" -> "Голосовое соединение установлено."
+            "connection_lost" -> callState.error.ifBlank { "Проверьте интернет-соединение." }
+            "error" -> callState.error
+            "ended" -> callState.error.ifBlank { "Разговор завершён." }
+            else -> callState.error
+        }
+        AlertDialog(
+            onDismissRequest = { if (terminal) callState = NovyraCallState() },
+            title = { Text(title, color = SoftWhite) },
+            text = { Text(description, color = MutedText) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (terminal) callState = NovyraCallState()
+                    else callController.endCall()
+                }) {
+                    Text(if (terminal) "Закрыть" else "Завершить", color = Color(0xFFFF7B86))
+                }
+            },
+            containerColor = Panel
+        )
     }
 }
 
@@ -2022,7 +2114,8 @@ private fun ChatScreen(
     friend: Friend,
     myUid: String,
     repository: ChatRepository,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onStartCall: (Friend) -> Unit
 ) {
     val chatId = remember(myUid, friend.uid) {
         repository.getChatId(myUid, friend.uid)
@@ -2038,23 +2131,14 @@ private fun ChatScreen(
     val listState = rememberLazyListState()
     var hasInitiallyPositioned by remember(chatId) { mutableStateOf(false) }
     val callPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        if (permissions.values.any { !it }) {
-            errorMessage = "Для звонка нужны разрешения на микрофон, а для видео — ещё и на камеру."
-        }
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) onStartCall(friend)
+        else errorMessage = "Для голосового звонка нужен доступ к микрофону."
     }
 
-    fun requestCallPermissions(withVideo: Boolean) {
-        val requestedPermissions = if (withVideo) {
-            arrayOf(
-                Manifest.permission.RECORD_AUDIO,
-                Manifest.permission.CAMERA
-            )
-        } else {
-            arrayOf(Manifest.permission.RECORD_AUDIO)
-        }
-        callPermissionLauncher.launch(requestedPermissions)
+    fun requestVoiceCall() {
+        callPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     DisposableEffect(chatId) {
@@ -2147,13 +2231,13 @@ private fun ChatScreen(
             }
 
             TextButton(
-                onClick = { requestCallPermissions(withVideo = false) },
+                onClick = { requestVoiceCall() },
                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
             ) {
                 CallActionIcon(isVideo = false)
             }
             TextButton(
-                onClick = { requestCallPermissions(withVideo = true) },
+                onClick = { errorMessage = "Видеозвонки подключим следующим этапом. Сейчас доступен голосовой звонок." },
                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
             ) {
                 CallActionIcon(isVideo = true)
