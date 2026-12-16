@@ -1946,6 +1946,31 @@ private fun ChatScreen(
     var selectedMessage by remember(chatId) { mutableStateOf<ChatMessage?>(null) }
     val listState = rememberLazyListState()
     var hasInitiallyPositioned by remember(chatId) { mutableStateOf(false) }
+    var callPermissionMessage by remember(chatId) { mutableStateOf("") }
+
+    val callPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val allGranted = permissions.values.all { it }
+        callPermissionMessage = if (allGranted) {
+            "Разрешения получены. Следующий этап — подключение самого звонка."
+        } else {
+            "Для звонка нужны разрешения на микрофон, а для видео — ещё и на камеру."
+        }
+    }
+
+    fun requestCallPermissions(withVideo: Boolean) {
+        callPermissionMessage = ""
+        val requestedPermissions = if (withVideo) {
+            arrayOf(
+                Manifest.permission.RECORD_AUDIO,
+                Manifest.permission.CAMERA
+            )
+        } else {
+            arrayOf(Manifest.permission.RECORD_AUDIO)
+        }
+        callPermissionLauncher.launch(requestedPermissions)
+    }
 
     DisposableEffect(chatId) {
         val listener = repository.listenMessages(
@@ -2023,7 +2048,7 @@ private fun ChatScreen(
             }
             Spacer(Modifier.width(12.dp))
 
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     listOf(friend.name, friend.surname)
                         .filter { it.isNotBlank() }
@@ -2035,6 +2060,28 @@ private fun ChatScreen(
                 )
                 Text("Личная переписка", color = MutedText, fontSize = 11.sp)
             }
+
+            TextButton(
+                onClick = { requestCallPermissions(withVideo = false) },
+                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+            ) {
+                Text("☎", color = Purple, fontSize = 21.sp)
+            }
+            TextButton(
+                onClick = { requestCallPermissions(withVideo = true) },
+                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
+            ) {
+                Text("▣", color = Purple, fontSize = 20.sp)
+            }
+        }
+
+        if (callPermissionMessage.isNotBlank()) {
+            Text(
+                callPermissionMessage,
+                color = MutedText,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(vertical = 5.dp)
+            )
         }
 
         HorizontalDivider(color = Panel)
