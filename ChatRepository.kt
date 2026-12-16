@@ -129,4 +129,43 @@ class ChatRepository(
                 onResult(Result.failure(error))
             }
     }
+    fun deleteForMe(
+        chatId: String,
+        message: ChatMessage,
+        myUid: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        if (myUid.isBlank() || message.id.isBlank()) {
+            onResult(Result.failure(IllegalArgumentException("Не удалось определить сообщение.")))
+            return
+        }
+
+        chats.document(chatId).collection("messages").document(message.id)
+            .update("deletedFor", FieldValue.arrayUnion(myUid))
+            .addOnSuccessListener { onResult(Result.success(Unit)) }
+            .addOnFailureListener { onResult(Result.failure(it)) }
+    }
+
+    fun deleteForEveryone(
+        chatId: String,
+        message: ChatMessage,
+        myUid: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        if (myUid.isBlank() || message.senderUid != myUid) {
+            onResult(Result.failure(SecurityException("Можно удалить у всех только своё сообщение.")))
+            return
+        }
+        if (message.createdAt <= 0L ||
+            System.currentTimeMillis() - message.createdAt > 24L * 60L * 60L * 1000L
+        ) {
+            onResult(Result.failure(IllegalStateException("Прошло больше 24 часов. Удаление у всех недоступно.")))
+            return
+        }
+
+        chats.document(chatId).collection("messages").document(message.id)
+            .delete()
+            .addOnSuccessListener { onResult(Result.success(Unit)) }
+            .addOnFailureListener { onResult(Result.failure(it)) }
+    }
 }
