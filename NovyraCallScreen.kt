@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -86,8 +87,7 @@ fun NovyraCallScreen(
     Dialog(
         onDismissRequest = { },
         properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            usePlatformDefaultWidth = false
         )
     ) {
         Box(
@@ -173,9 +173,10 @@ fun NovyraCallScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CallRoundButton(
-                            symbol = "✕",
+                            symbol = "☎",
                             label = "Отклонить",
                             color = Color(0xFFE84C5B),
+                            rotation = 135f,
                             onClick = onReject
                         )
                         CallRoundButton(
@@ -204,6 +205,7 @@ private fun CallRoundButton(
     symbol: String,
     label: String,
     color: Color,
+    rotation: Float = 0f,
     onClick: () -> Unit
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -217,6 +219,7 @@ private fun CallRoundButton(
         ) {
             Text(
                 symbol,
+                modifier = Modifier.rotate(rotation),
                 color = Color.White,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold
