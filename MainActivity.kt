@@ -1932,7 +1932,9 @@ private fun ChatScreen(
         onDispose { listener.remove() }
     }
 
-    val visibleMessages = messages.filterNot { myUid in it.deletedFor }
+    val visibleMessages = remember(messages, myUid) {
+        messages.filterNot { myUid in it.deletedFor }
+    }
 
     LaunchedEffect(chatId, visibleMessages.size) {
         if (visibleMessages.isNotEmpty()) {
@@ -2152,7 +2154,9 @@ private fun GroupChatScreen(
         onDispose { registration.remove() }
     }
 
-    val visibleMessages = messages.filterNot { myUid in it.deletedFor }
+    val visibleMessages = remember(messages, myUid) {
+        messages.filterNot { myUid in it.deletedFor }
+    }
 
     LaunchedEffect(visibleMessages.size) {
         if (visibleMessages.isNotEmpty()) {
