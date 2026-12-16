@@ -2133,8 +2133,17 @@ private fun ChatScreen(
     val callPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) onStartCall(friend)
-        else errorMessage = "Для голосового звонка нужен доступ к микрофону."
+        if (granted) {
+            repository.ensureChat(myUid, friend.uid) { result ->
+                result.onSuccess { onStartCall(friend) }
+                    .onFailure {
+                        errorMessage = it.localizedMessage
+                            ?: "Не удалось подготовить личный чат для звонка."
+                    }
+            }
+        } else {
+            errorMessage = "Для голосового звонка нужен доступ к микрофону."
+        }
     }
 
     fun requestVoiceCall() {
