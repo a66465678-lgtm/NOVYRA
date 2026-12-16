@@ -39,11 +39,13 @@ fun NovyraCallScreen(
     onAccept: () -> Unit,
     onReject: () -> Unit,
     onEnd: () -> Unit,
-    onToggleMicrophone: (Boolean) -> Unit = {}
+    onToggleMicrophone: (Boolean) -> Unit = {},
+    onToggleSpeaker: (Boolean) -> Unit = {}
 ) {
     val tone = remember { ToneGenerator(AudioManager.STREAM_RING, 55) }
     var seconds by remember { mutableIntStateOf(0) }
     var microphoneEnabled by remember { mutableStateOf(true) }
+    var speakerEnabled by remember { mutableStateOf(false) }
 
     DisposableEffect(tone) {
         onDispose { tone.stopTone(); tone.release() }
@@ -149,12 +151,12 @@ fun NovyraCallScreen(
                     }
                     connected -> Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
-                                Modifier.size(66.dp).clip(CircleShape)
+                                Modifier.size(62.dp).clip(CircleShape)
                                     .background(if (microphoneEnabled) Color(0xFF30263D) else Color(0xFF5A3540))
                                     .clickable {
                                         microphoneEnabled = !microphoneEnabled
@@ -162,15 +164,33 @@ fun NovyraCallScreen(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                MicrophoneIcon(Modifier.size(25.dp), Color.White, !microphoneEnabled)
+                                MicrophoneIcon(Modifier.size(24.dp), Color.White, !microphoneEnabled)
                             }
                             Spacer(Modifier.height(9.dp))
                             Text(if (microphoneEnabled) "Микрофон" else "Выключен",
-                                color = Color.White, fontSize = 12.sp)
+                                color = Color.White, fontSize = 11.sp)
                         }
-                        Spacer(Modifier.width(58.dp))
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.size(62.dp).clip(CircleShape)
+                                    .background(if (speakerEnabled) Color(0xFF65418A) else Color(0xFF30263D))
+                                    .clickable {
+                                        speakerEnabled = !speakerEnabled
+                                        onToggleSpeaker(speakerEnabled)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                SpeakerIcon(Modifier.size(25.dp), Color.White, speakerEnabled)
+                            }
+                            Spacer(Modifier.height(9.dp))
+                            Text(if (speakerEnabled) "Громкая" else "Динамик",
+                                color = if (speakerEnabled) Color(0xFFD8B5FF) else Color.White,
+                                fontSize = 11.sp)
+                        }
+
                         CallActionButton("Завершить", Color(0xFFE84C5B), onEnd) {
-                            HandsetIcon(Modifier.size(32.dp), Color.White, true)
+                            HandsetIcon(Modifier.size(30.dp), Color.White, true)
                         }
                     }
                     else -> CallActionButton(if (terminal) "В чат" else "Завершить",
@@ -248,6 +268,37 @@ private fun MicrophoneIcon(modifier: Modifier, color: Color, muted: Boolean) {
                 strokeWidth = w * 0.12f,
                 cap = StrokeCap.Round
             )
+        }
+    }
+}
+
+
+@Composable
+private fun SpeakerIcon(modifier: Modifier, color: Color, enabled: Boolean) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val speaker = Path().apply {
+            moveTo(w * 0.12f, h * 0.38f)
+            lineTo(w * 0.32f, h * 0.38f)
+            lineTo(w * 0.58f, h * 0.17f)
+            lineTo(w * 0.58f, h * 0.83f)
+            lineTo(w * 0.32f, h * 0.62f)
+            lineTo(w * 0.12f, h * 0.62f)
+            close()
+        }
+        drawPath(speaker, color)
+        if (enabled) {
+            drawArc(color, -48f, 96f, false,
+                Offset(w * 0.39f, h * 0.24f), Size(w * 0.48f, h * 0.52f),
+                style = Stroke(width = w * 0.075f, cap = StrokeCap.Round))
+            drawArc(color, -48f, 96f, false,
+                Offset(w * 0.30f, h * 0.10f), Size(w * 0.78f, h * 0.80f),
+                style = Stroke(width = w * 0.07f, cap = StrokeCap.Round))
+        } else {
+            drawArc(color.copy(alpha = 0.9f), -48f, 96f, false,
+                Offset(w * 0.39f, h * 0.24f), Size(w * 0.48f, h * 0.52f),
+                style = Stroke(width = w * 0.075f, cap = StrokeCap.Round))
         }
     }
 }
