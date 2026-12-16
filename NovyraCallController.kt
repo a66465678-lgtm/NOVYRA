@@ -144,7 +144,7 @@ class NovyraCallController(
             val status = snapshot.getString("status").orEmpty()
             if (isCaller && status == "accepted") {
                 callAccepted = true
-                val answer = snapshot.get("answer", Map::class.java)?.get("sdp") as? String
+                val answer = (snapshot.get("answer") as? Map<*, *>)?.get("sdp") as? String
                 if (!answer.isNullOrBlank()) client?.setRemoteAnswer(answer)
                 publish(currentState("connecting"))
             } else if (status == "rejected" || status == "cancelled" || status == "ended") {
