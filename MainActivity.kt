@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -36,6 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -1927,6 +1932,93 @@ private fun MessageDeleteDialog(
 }
 
 @Composable
+
+@Composable
+private fun CallActionIcon(isVideo: Boolean) {
+    Canvas(Modifier.size(23.dp)) {
+        val strokeWidth = size.minDimension * 0.095f
+        if (!isVideo) {
+            val handset = Path().apply {
+                moveTo(size.width * 0.23f, size.height * 0.15f)
+                cubicTo(
+                    size.width * 0.16f, size.height * 0.15f,
+                    size.width * 0.12f, size.height * 0.22f,
+                    size.width * 0.15f, size.height * 0.30f
+                )
+                cubicTo(
+                    size.width * 0.25f, size.height * 0.57f,
+                    size.width * 0.43f, size.height * 0.75f,
+                    size.width * 0.70f, size.height * 0.85f
+                )
+                cubicTo(
+                    size.width * 0.78f, size.height * 0.88f,
+                    size.width * 0.85f, size.height * 0.83f,
+                    size.width * 0.85f, size.height * 0.76f
+                )
+                lineTo(size.width * 0.85f, size.height * 0.65f)
+                cubicTo(
+                    size.width * 0.85f, size.height * 0.61f,
+                    size.width * 0.82f, size.height * 0.58f,
+                    size.width * 0.78f, size.height * 0.57f
+                )
+                lineTo(size.width * 0.64f, size.height * 0.53f)
+                cubicTo(
+                    size.width * 0.60f, size.height * 0.52f,
+                    size.width * 0.57f, size.height * 0.54f,
+                    size.width * 0.54f, size.height * 0.58f
+                )
+                lineTo(size.width * 0.49f, size.height * 0.64f)
+                cubicTo(
+                    size.width * 0.39f, size.height * 0.58f,
+                    size.width * 0.32f, size.height * 0.50f,
+                    size.width * 0.27f, size.height * 0.40f
+                )
+                lineTo(size.width * 0.33f, size.height * 0.35f)
+                cubicTo(
+                    size.width * 0.36f, size.height * 0.32f,
+                    size.width * 0.37f, size.height * 0.28f,
+                    size.width * 0.35f, size.height * 0.24f
+                )
+                lineTo(size.width * 0.30f, size.height * 0.17f)
+                close()
+            }
+            drawPath(
+                path = handset,
+                color = Purple,
+                style = Stroke(
+                    width = strokeWidth,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+        } else {
+            drawRoundRect(
+                color = Purple,
+                topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.10f, size.height * 0.25f),
+                size = androidx.compose.ui.geometry.Size(size.width * 0.56f, size.height * 0.50f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * 0.08f),
+                style = Stroke(width = strokeWidth)
+            )
+            val lens = Path().apply {
+                moveTo(size.width * 0.69f, size.height * 0.39f)
+                lineTo(size.width * 0.91f, size.height * 0.27f)
+                lineTo(size.width * 0.91f, size.height * 0.73f)
+                lineTo(size.width * 0.69f, size.height * 0.61f)
+                close()
+            }
+            drawPath(
+                path = lens,
+                color = Purple,
+                style = Stroke(
+                    width = strokeWidth,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+        }
+    }
+}
+
 private fun ChatScreen(
     friend: Friend,
     myUid: String,
@@ -2065,13 +2157,13 @@ private fun ChatScreen(
                 onClick = { requestCallPermissions(withVideo = false) },
                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
             ) {
-                Text("☎", color = Purple, fontSize = 21.sp)
+                CallActionIcon(isVideo = false)
             }
             TextButton(
                 onClick = { requestCallPermissions(withVideo = true) },
                 contentPadding = PaddingValues(horizontal = 5.dp, vertical = 4.dp)
             ) {
-                Text("▣", color = Purple, fontSize = 20.sp)
+                CallActionIcon(isVideo = true)
             }
         }
 
