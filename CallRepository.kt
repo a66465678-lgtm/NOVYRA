@@ -5,7 +5,6 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
-import android.util.Log
 
 class CallRepository(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
@@ -138,27 +137,6 @@ class CallRepository(
             .addSnapshotListener { snapshot, error ->
                 if (error == null && snapshot != null) {
                     onChanged(snapshot.documents)
-                }
-            }
-    }
-
-    // Observe by callee only, then filter locally. This avoids requiring a
-    // Firestore composite index for (calleeUid, status).
-    fun observeMissedIncomingCalls(
-        userUid: String,
-        onChanged: (List<DocumentSnapshot>) -> Unit
-    ): ListenerRegistration {
-        return calls
-            .whereEqualTo("calleeUid", userUid)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    Log.e("NOVYRA_CALLS", "Could not observe incoming call history", error)
-                    return@addSnapshotListener
-                }
-                if (snapshot != null) {
-                    onChanged(snapshot.documents.filter {
-                        it.getString("status") == "cancelled"
-                    })
                 }
             }
     }
