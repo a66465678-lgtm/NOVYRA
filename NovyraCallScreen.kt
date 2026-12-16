@@ -2,19 +2,23 @@ package com.example.novyra
 
 import android.media.AudioManager
 import android.media.ToneGenerator
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,96 +37,72 @@ fun NovyraCallScreen(
     error: String = "",
     onAccept: () -> Unit,
     onReject: () -> Unit,
-    onEnd: () -> Unit
+    onEnd: () -> Unit,
+    onToggleMicrophone: (Boolean) -> Unit = {}
 ) {
-    val tone = remember { ToneGenerator(AudioManager.STREAM_RING, 65) }
+    val tone = remember { ToneGenerator(AudioManager.STREAM_RING, 55) }
     var seconds by remember { mutableIntStateOf(0) }
+    var microphoneEnabled by remember { mutableStateOf(true) }
 
     DisposableEffect(tone) {
-        onDispose {
-            tone.stopTone()
-            tone.release()
-        }
+        onDispose { tone.stopTone(); tone.release() }
     }
 
     LaunchedEffect(status) {
         seconds = 0
         tone.stopTone()
         when (status) {
-            "incoming", "ringing", "calling" -> {
-                while (true) {
-                    tone.startTone(ToneGenerator.TONE_SUP_RINGTONE, 1150)
-                    delay(2600)
-                }
+            "incoming", "ringing", "calling" -> while (true) {
+                tone.startTone(ToneGenerator.TONE_SUP_RINGTONE, 1150)
+                delay(2600)
             }
-            "connected" -> tone.startTone(ToneGenerator.TONE_PROP_ACK, 260)
+            "connected" -> tone.startTone(ToneGenerator.TONE_PROP_ACK, 220)
             "ended", "error", "connection_lost" ->
-                tone.startTone(ToneGenerator.TONE_PROP_NACK, 420)
+                tone.startTone(ToneGenerator.TONE_PROP_NACK, 350)
         }
     }
 
     LaunchedEffect(status) {
-        if (status == "connected") {
-            while (true) {
-                delay(1000)
-                seconds++
-            }
+        if (status == "connected") while (true) {
+            delay(1000)
+            seconds++
         }
     }
 
-    val isIncoming = status == "incoming"
-    val isTerminal = status == "ended" || status == "error" || status == "connection_lost"
+    val incoming = status == "incoming"
+    val connected = status == "connected"
+    val terminal = status == "ended" || status == "error" || status == "connection_lost"
     val subtitle = when (status) {
-        "incoming" -> "ВХОДЯЩИЙ ЗВОНOК"
-        "calling" -> "ПОДГОТОВКА ЗВОНКА"
-        "ringing" -> "ВЫЗОВ • ОЖИДАНИЕ ОТВЕТА"
-        "connecting" -> "СОЕДИНЯЕМ..."
-        "connected" -> "На связи • ${formatCallDuration(seconds)}"
-        "connection_lost" -> "СОЕДИНЕНИЕ ПРЕРВАНО"
-        "ended" -> "ЗВОНОК ЗАВЕРШЁН"
-        "error" -> "НЕ УДАЛОСЬ ПОЗВОНИТЬ"
+        "incoming" -> "Входящий аудиозвонок"
+        "calling" -> "Подготовка звонка…"
+        "ringing" -> "Вызов • ожидание ответа"
+        "connecting" -> "Соединяем…"
+        "connected" -> "%02d:%02d".format(seconds / 60, seconds % 60)
+        "connection_lost" -> "Соединение прервано"
+        "ended" -> "Звонок завершён"
+        "error" -> "Не удалось выполнить звонок"
         else -> "NOVYRA"
     }
 
     Dialog(
-        onDismissRequest = { },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false
-        )
+        onDismissRequest = {},
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF211332), Color(0xFF100B19), Color(0xFF08060D))
-                    )
-                )
-                .padding(horizontal = 28.dp, vertical = 34.dp)
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0xFF211332), Color(0xFF100B19), Color(0xFF08060D)))
+            ).padding(horizontal = 28.dp, vertical = 28.dp)
         ) {
-            Column(
-                Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Spacer(Modifier.height(38.dp))
-                Text(
-                    "NOVYRA",
-                    color = Color(0xFFCAA0FF),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 5.sp
-                )
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(36.dp))
+                Text("NOVYRA", color = Color(0xFFCAA0FF), fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp)
                 Spacer(Modifier.weight(1f))
 
                 Box(
-                    Modifier
-                        .size(154.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFFB978FF), Color(0xFF7135C8), Color(0xFF38205B))
-                            )
-                        ),
+                    Modifier.size(142.dp).clip(CircleShape).background(
+                        Brush.linearGradient(listOf(Color(0xFFB978FF), Color(0xFF7135C8), Color(0xFF38205B)))
+                    ),
                     contentAlignment = Alignment.Center
                 ) {
                     if (avatarUrl.isNotBlank()) {
@@ -133,105 +113,127 @@ fun NovyraCallScreen(
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        Text(
-                            displayName.take(1).uppercase().ifBlank { "N" },
-                            color = Color.White,
-                            fontSize = 62.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text(displayName.take(1).uppercase().ifBlank { "N" },
+                            color = Color.White, fontSize = 58.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
-                Spacer(Modifier.height(28.dp))
-                Text(
-                    displayName,
-                    color = Color.White,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    subtitle,
-                    color = if (status == "connected") Color(0xFF78E3A4) else Color(0xFFC6B8D5),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.5.sp,
-                    textAlign = TextAlign.Center
-                )
-                if (error.isNotBlank() && isTerminal) {
+                Spacer(Modifier.height(26.dp))
+                Text(displayName, color = Color.White, fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(10.dp))
+                Text(subtitle,
+                    color = if (connected) Color(0xFF78E3A4) else Color(0xFFC6B8D5),
+                    fontSize = if (connected) 22.sp else 13.sp,
+                    fontWeight = if (connected) FontWeight.Medium else FontWeight.SemiBold,
+                    textAlign = TextAlign.Center)
+                if (error.isNotBlank() && terminal) {
                     Spacer(Modifier.height(12.dp))
                     Text(error, color = Color(0xFFFFA0AA), fontSize = 13.sp, textAlign = TextAlign.Center)
                 }
 
                 Spacer(Modifier.weight(1f))
-
-                if (isIncoming) {
-                    Row(
+                when {
+                    incoming -> Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CallRoundButton(
-                            symbol = "☎",
-                            label = "Отклонить",
-                            color = Color(0xFFE84C5B),
-                            rotation = 135f,
-                            onClick = onReject
-                        )
-                        CallRoundButton(
-                            symbol = "☎",
-                            label = "Ответить",
-                            color = Color(0xFF25B96A),
-                            onClick = onAccept
-                        )
+                        CallActionButton("Отклонить", Color(0xFFE84C5B), onReject) {
+                            HandsetIcon(Modifier.size(30.dp), Color.White, true)
+                        }
+                        CallActionButton("Ответить", Color(0xFF25B96A), onAccept) {
+                            HandsetIcon(Modifier.size(30.dp), Color.White)
+                        }
                     }
-                } else {
-                    CallRoundButton(
-                        symbol = if (isTerminal) "✓" else "☎",
-                        label = if (isTerminal) "Закрыть" else "Завершить",
-                        color = if (isTerminal) Color(0xFF686071) else Color(0xFFE84C5B),
-                        onClick = onEnd
-                    )
+                    connected -> Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.size(66.dp).clip(CircleShape)
+                                    .background(if (microphoneEnabled) Color(0xFF30263D) else Color(0xFF5A3540))
+                                    .clickable {
+                                        microphoneEnabled = !microphoneEnabled
+                                        onToggleMicrophone(microphoneEnabled)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                MicrophoneIcon(Modifier.size(25.dp), Color.White, !microphoneEnabled)
+                            }
+                            Spacer(Modifier.height(9.dp))
+                            Text(if (microphoneEnabled) "Микрофон" else "Выключен",
+                                color = Color.White, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.width(58.dp))
+                        CallActionButton("Завершить", Color(0xFFE84C5B), onEnd) {
+                            HandsetIcon(Modifier.size(32.dp), Color.White, true)
+                        }
+                    }
+                    else -> CallActionButton(if (terminal) "В чат" else "Завершить",
+                        Color(0xFFE84C5B), onEnd) {
+                        HandsetIcon(Modifier.size(32.dp), Color.White, true)
+                    }
                 }
-                Spacer(Modifier.height(34.dp))
+                Spacer(Modifier.height(42.dp))
             }
         }
     }
 }
 
 @Composable
-private fun CallRoundButton(
-    symbol: String,
+private fun CallActionButton(
     label: String,
     color: Color,
-    rotation: Float = 0f,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(76.dp)
-                .clip(CircleShape)
-                .background(color)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                symbol,
-                modifier = Modifier.rotate(rotation),
-                color = Color.White,
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        Box(Modifier.size(76.dp).clip(CircleShape).background(color).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center) { icon() }
         Spacer(Modifier.height(10.dp))
         Text(label, color = Color.White, fontSize = 12.sp)
     }
 }
 
-private fun formatCallDuration(totalSeconds: Int): String {
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%02d:%02d".format(minutes, seconds)
+@Composable
+private fun HandsetIcon(modifier: Modifier, color: Color, hangUp: Boolean = false) {
+    Canvas(modifier) {
+        val p = Path().apply {
+            moveTo(size.width*.19f, size.height*.27f)
+            cubicTo(size.width*.12f,size.height*.18f,size.width*.16f,size.height*.10f,size.width*.25f,size.height*.08f)
+            lineTo(size.width*.36f,size.height*.06f)
+            cubicTo(size.width*.42f,size.height*.05f,size.width*.45f,size.height*.10f,size.width*.45f,size.height*.16f)
+            lineTo(size.width*.44f,size.height*.31f)
+            cubicTo(size.width*.43f,size.height*.38f,size.width*.38f,size.height*.41f,size.width*.32f,size.height*.39f)
+            cubicTo(size.width*.39f,size.height*.57f,size.width*.52f,size.height*.70f,size.width*.69f,size.height*.76f)
+            cubicTo(size.width*.68f,size.height*.69f,size.width*.71f,size.height*.64f,size.width*.78f,size.height*.63f)
+            lineTo(size.width*.91f,size.height*.65f)
+            cubicTo(size.width*.97f,size.height*.66f,size.width*.99f,size.height*.71f,size.width*.97f,size.height*.78f)
+            lineTo(size.width*.94f,size.height*.89f)
+            cubicTo(size.width*.92f,size.height*.98f,size.width*.84f,size.height*1.01f,size.width*.75f,size.height*.98f)
+            cubicTo(size.width*.43f,size.height*.88f,size.width*.13f,size.height*.57f,size.width*.19f,size.height*.27f)
+            close()
+        }
+        if (hangUp) {
+            rotate(135f, pivot = center) { drawPath(p, color) }
+        } else drawPath(p, color)
+    }
+}
+
+@Composable
+private fun MicrophoneIcon(modifier: Modifier, color: Color, muted: Boolean) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        drawLine(color, Offset(w*.5f,h*.08f), Offset(w*.5f,h*.57f), w*.16f, cap=StrokeCap.Round)
+        drawArc(color, 0f, 180f, false, Offset(w*.22f,h*.24f), Size(w*.56f,h*.52f),
+            style=Stroke(width=w*.11f, cap=StrokeCap.Round))
+        drawLine(color, Offset(w*.5f,h*.76f), Offset(w*.5f,h*.94f), w*.10f, cap=StrokeCap.Round)
+        drawLine(color, Offset(w*.30f,h*.94f), Offset(w*.70f,h*.94f), w*.10f, cap=StrokeCap.Round)
+        if (muted) drawLine(Color(0xFFFF7180), Offset(w*.12f,h*.12f), Offset(w*.88f,h*.88f),
+            w*.12f, cap=StrokeCap.Round)
+    }
 }
