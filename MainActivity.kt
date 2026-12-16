@@ -3206,7 +3206,7 @@ private fun novyraStickerMarker(categoryIndex: Int, stickerIndex: Int): String =
 
 @Composable
 private fun NovyraStickerOrText(text: String, modifier: Modifier = Modifier) {
-    val match = Regex("""^\\[\\[NOVYRA_STICKER:(\\d+):(\\d+)\\]\\]$""").matchEntire(text)
+    val match = Regex("""^\[\[NOVYRA_STICKER:(\d+):(\d+)\]\]$""").matchEntire(text)
     if (match == null) {
         Text(text, modifier = modifier, color = Color.White, fontSize = 14.sp)
     } else {
