@@ -250,6 +250,9 @@ service cloud.firestore {
               && request.resource.data.senderSurname is string
               && request.resource.data.senderAvatarUrl is string
               && request.resource.data.text == "вышел(а) из группы"
+              && !(request.auth.uid in getAfter(
+                /databases/$(database)/documents/groups/$(groupId)
+              ).data.memberUids)
             )
           );
 
