@@ -64,7 +64,7 @@ fun NovyraCallScreen(
         seconds = 0
         tone.stopTone()
         when (status) {
-            // Для входящего вызова играет системная мелодия через MediaPlayer.
+            // Для входящего вызова играет оригинальная мелодия NOVYRA.
             "incoming" -> Unit
             // Вызывающий слышит сигнал ожидания ответа.
             "ringing", "calling" -> while (true) {
