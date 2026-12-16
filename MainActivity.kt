@@ -2842,12 +2842,20 @@ private fun ChatScreen(
         messages.filter { it.type == "missed_call" || myUid !in it.deletedFor }
     }
 
+    val isNearBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            info.totalItemsCount == 0 ||
+                (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2
+        }
+    }
+
     LaunchedEffect(chatId, visibleMessages.size) {
         if (visibleMessages.isNotEmpty()) {
             if (!hasInitiallyPositioned) {
                 listState.scrollToItem(visibleMessages.lastIndex)
                 hasInitiallyPositioned = true
-            } else {
+            } else if (isNearBottom) {
                 listState.animateScrollToItem(visibleMessages.lastIndex)
             }
         }
@@ -3008,6 +3016,27 @@ private fun ChatScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        if (visibleMessages.isNotEmpty() && !isNearBottom) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 5.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Panel)
+                        .border(1.dp, Purple.copy(alpha = 0.65f), CircleShape)
+                        .clickable {
+                            kotlinx.coroutines.launch {
+                                listState.animateScrollToItem(visibleMessages.lastIndex)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("↓", color = Purple, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -3210,12 +3239,20 @@ private fun GroupChatScreen(
             }
     }
 
+    val isNearBottom by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            info.totalItemsCount == 0 ||
+                (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2
+        }
+    }
+
     LaunchedEffect(visibleMessages.size) {
         if (visibleMessages.isNotEmpty()) {
             if (!hasInitiallyPositioned) {
                 listState.scrollToItem(visibleMessages.lastIndex)
                 hasInitiallyPositioned = true
-            } else {
+            } else if (isNearBottom) {
                 listState.animateScrollToItem(visibleMessages.lastIndex)
             }
         }
@@ -3386,6 +3423,27 @@ private fun GroupChatScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        if (visibleMessages.isNotEmpty() && !isNearBottom) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 5.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Panel)
+                        .border(1.dp, Purple.copy(alpha = 0.65f), CircleShape)
+                        .clickable {
+                            kotlinx.coroutines.launch {
+                                listState.animateScrollToItem(visibleMessages.lastIndex)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("↓", color = Purple, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
