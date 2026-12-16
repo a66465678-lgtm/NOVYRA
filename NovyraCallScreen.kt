@@ -233,7 +233,20 @@ private fun MicrophoneIcon(modifier: Modifier, color: Color, muted: Boolean) {
             style=Stroke(width=w*.11f, cap=StrokeCap.Round))
         drawLine(color, Offset(w*.5f,h*.76f), Offset(w*.5f,h*.94f), w*.10f, cap=StrokeCap.Round)
         drawLine(color, Offset(w*.30f,h*.94f), Offset(w*.70f,h*.94f), w*.10f, cap=StrokeCap.Round)
-        if (muted) drawLine(Color(0xFFFF7180), Offset(w*.12f,h*.12f), Offset(w*.88f,h*.88f),
-            w*.12f, cap=StrokeCap.Round)
+        if (muted) {
+            drawCircle(
+                color = Color(0xFFFF7180),
+                radius = w * 0.48f,
+                center = Offset(w * 0.5f, h * 0.5f),
+                style = Stroke(width = w * 0.075f)
+            )
+            drawLine(
+                color = Color(0xFFFF7180),
+                start = Offset(w * 0.12f, h * 0.12f),
+                end = Offset(w * 0.88f, h * 0.88f),
+                strokeWidth = w * 0.12f,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
