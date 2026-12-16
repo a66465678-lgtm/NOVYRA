@@ -86,7 +86,6 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.storage.FirebaseStorage
 import coil.compose.AsyncImage
-import kotlinx.coroutines.launch
 
 private var Purple by mutableStateOf(Color(0xFFB978FF))
 private var DeepPurple by mutableStateOf(Color(0xFF7135C8))
@@ -2778,7 +2777,7 @@ private fun ChatScreen(
     var showStickerPicker by remember(chatId) { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
+    var scrollToLatestRequested by remember { mutableStateOf(false) }
     var hasInitiallyPositioned by remember(chatId) { mutableStateOf(false) }
     val callPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -2824,6 +2823,13 @@ private fun ChatScreen(
             val info = listState.layoutInfo
             info.totalItemsCount == 0 ||
                 (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2
+        }
+    }
+
+    LaunchedEffect(scrollToLatestRequested) {
+        if (scrollToLatestRequested && visibleMessages.isNotEmpty()) {
+            listState.animateScrollToItem(visibleMessages.lastIndex)
+            scrollToLatestRequested = false
         }
     }
 
@@ -2974,9 +2980,7 @@ private fun ChatScreen(
                         .background(Panel)
                         .border(1.dp, Purple.copy(alpha = 0.65f), CircleShape)
                         .clickable {
-                            coroutineScope.launch {
-                                listState.animateScrollToItem(visibleMessages.lastIndex)
-                            }
+                            scrollToLatestRequested = true
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -3133,7 +3137,7 @@ private fun GroupChatScreen(
     var showStickerPicker by remember(group.id) { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
-    val coroutineScope = rememberCoroutineScope()
+    var scrollToLatestRequested by remember { mutableStateOf(false) }
     var hasInitiallyPositioned by remember(group.id) { mutableStateOf(false) }
     val firestore = remember { FirebaseFirestore.getInstance() }
     val senderProfiles = remember(group.id) {
@@ -3189,6 +3193,13 @@ private fun GroupChatScreen(
             val info = listState.layoutInfo
             info.totalItemsCount == 0 ||
                 (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 2
+        }
+    }
+
+    LaunchedEffect(scrollToLatestRequested) {
+        if (scrollToLatestRequested && visibleMessages.isNotEmpty()) {
+            listState.animateScrollToItem(visibleMessages.lastIndex)
+            scrollToLatestRequested = false
         }
     }
 
@@ -3382,9 +3393,7 @@ private fun GroupChatScreen(
                         .background(Panel)
                         .border(1.dp, Purple.copy(alpha = 0.65f), CircleShape)
                         .clickable {
-                            coroutineScope.launch {
-                                listState.animateScrollToItem(visibleMessages.lastIndex)
-                            }
+                            scrollToLatestRequested = true
                         },
                     contentAlignment = Alignment.Center
                 ) {
