@@ -197,9 +197,9 @@ class NovyraWebRtcClient(
             ) {}
 
             override fun onTrack(transceiver: RtpTransceiver) {
-                val track = transceiver.receiver.track()
-                if (track is VideoTrack) {
-                    onRemoteVideo.invoke(track)
+                when (val track = transceiver.receiver.track()) {
+                    is AudioTrack -> track.setEnabled(true)
+                    is VideoTrack -> onRemoteVideo.invoke(track)
                 }
             }
         }
@@ -211,8 +211,16 @@ class NovyraWebRtcClient(
 
         val connection = peerConnection ?: return false
 
-        localAudioTrack?.let {
-            connection.addTrack(it, listOf("novyra_stream"))
+        // Явно создаём двусторонний аудиоканал, чтобы и звонящий, и отвечающий
+        // могли одновременно отправлять и принимать звук.
+        localAudioTrack?.let { track ->
+            track.setEnabled(true)
+            connection.addTransceiver(
+                track,
+                RtpTransceiver.RtpTransceiverInit(
+                    RtpTransceiver.RtpTransceiverDirection.SEND_RECV
+                )
+            )
         }
 
         localVideoTrack?.let {
