@@ -141,6 +141,21 @@ class CallRepository(
             }
     }
 
+    // Calls cancelled by the caller before being answered are missed calls for the callee.
+    fun observeMissedIncomingCalls(
+        userUid: String,
+        onChanged: (List<DocumentSnapshot>) -> Unit
+    ): ListenerRegistration {
+        return calls
+            .whereEqualTo("calleeUid", userUid)
+            .whereEqualTo("status", "cancelled")
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    onChanged(snapshot.documents)
+                }
+            }
+    }
+
     // Отправка ICE-кандидата
     fun addIceCandidate(
         callId: String,
