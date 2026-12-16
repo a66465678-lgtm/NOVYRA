@@ -1288,67 +1288,48 @@ private fun MainScreen(
 
 
     val pendingCall = incomingCall
+    val incomingCaller = pendingCall?.let { snapshot ->
+        friends.firstOrNull { it.uid == snapshot.getString("callerUid").orEmpty() }
+    }
+    val activeFriend = friends.firstOrNull { it.uid == callState.remoteUid }
+    val shownFriend = if (callState.status == "idle") incomingCaller else activeFriend
+    val shownName = shownFriend?.let {
+        listOf(it.name, it.surname).filter { part -> part.isNotBlank() }.joinToString(" ")
+    }.orEmpty().ifBlank { "Пользователь NOVYRA" }
+    val shownAvatar = shownFriend?.avatarUrl.orEmpty()
+
     if (pendingCall != null && callState.status == "idle") {
-        val callerUid = pendingCall.getString("callerUid").orEmpty()
-        val caller = friends.firstOrNull { it.uid == callerUid }
-        val callerName = listOf(caller?.name.orEmpty(), caller?.surname.orEmpty())
-            .filter { it.isNotBlank() }.joinToString(" ")
-            .ifBlank { "Пользователь NOVYRA" }
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text("Входящий звонок", color = SoftWhite) },
-            text = { Text("$callerName звонит тебе.", color = MutedText) },
-            confirmButton = {
-                TextButton(onClick = {
-                    incomingCall = null
-                    callController.acceptIncoming(pendingCall)
-                }) { Text("Принять", color = Color(0xFF67D995)) }
+        NovyraCallScreen(
+            displayName = shownName,
+            avatarUrl = shownAvatar,
+            status = "incoming",
+            onAccept = {
+                incomingCall = null
+                callController.acceptIncoming(pendingCall)
             },
-            dismissButton = {
-                TextButton(onClick = {
-                    callController.rejectIncoming(pendingCall)
-                    incomingCall = null
-                }) { Text("Отклонить", color = Color(0xFFFF7B86)) }
+            onReject = {
+                callController.rejectIncoming(pendingCall)
+                incomingCall = null
             },
-            containerColor = Panel
+            onEnd = { }
         )
     }
 
     if (callState.status != "idle") {
-        val terminal = callState.status == "ended" || callState.status == "error"
-        val title = when (callState.status) {
-            "calling" -> "Вызов"
-            "ringing" -> "Вызов отправлен"
-            "connecting" -> "Подключение"
-            "connected" -> "Звонок"
-            "connection_lost" -> "Связь прервана"
-            "error" -> "Ошибка звонка"
-            "ended" -> "Звонок завершён"
-            else -> "Звонок"
-        }
-        val description = when (callState.status) {
-            "calling" -> "Подготавливаем соединение…"
-            "ringing" -> "Ожидаем ответа собеседника…"
-            "connecting" -> "Устанавливаем соединение…"
-            "connected" -> "Голосовое соединение установлено."
-            "connection_lost" -> callState.error.ifBlank { "Проверьте интернет-соединение." }
-            "error" -> callState.error
-            "ended" -> callState.error.ifBlank { "Разговор завершён." }
-            else -> callState.error
-        }
-        AlertDialog(
-            onDismissRequest = { if (terminal) callState = NovyraCallState() },
-            title = { Text(title, color = SoftWhite) },
-            text = { Text(description, color = MutedText) },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (terminal) callState = NovyraCallState()
-                    else callController.endCall()
-                }) {
-                    Text(if (terminal) "Закрыть" else "Завершить", color = Color(0xFFFF7B86))
+        NovyraCallScreen(
+            displayName = shownName,
+            avatarUrl = shownAvatar,
+            status = callState.status,
+            error = callState.error,
+            onAccept = { },
+            onReject = { callController.endCall() },
+            onEnd = {
+                if (callState.status == "ended" || callState.status == "error") {
+                    callState = NovyraCallState()
+                } else {
+                    callController.endCall()
                 }
-            },
-            containerColor = Panel
+            }
         )
     }
 }
