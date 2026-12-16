@@ -1,0 +1,240 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isChatMember(chatId) {
+      return signedIn()
+        && request.auth.uid in get(
+          /databases/$(database)/documents/chats/$(chatId)
+        ).data.participants;
+    }
+
+    function isChatMemberAfter(chatId) {
+      return signedIn()
+        && request.auth.uid in getAfter(
+          /databases/$(database)/documents/chats/$(chatId)
+        ).data.participants;
+    }
+
+    function isGroupMember(groupId) {
+      return signedIn()
+        && request.auth.uid in get(
+          /databases/$(database)/documents/groups/$(groupId)
+        ).data.memberUids;
+    }
+
+    // A member may add only their own UID to deletedFor.
+    // All previous entries must remain unchanged.
+    function onlyHideMessageForSelf() {
+      return signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["deletedFor"])
+        && request.resource.data.deletedFor is list
+        && request.resource.data.deletedFor.size()
+          == resource.data.get("deletedFor", []).size() + 1
+        && request.resource.data.deletedFor.hasAll(
+          resource.data.get("deletedFor", [])
+        )
+        && request.auth.uid in request.resource.data.deletedFor
+        && !(request.auth.uid in resource.data.get("deletedFor", []));
+    }
+
+    // USERS
+    match /users/{userId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.friendCode is string
+        && getAfter(
+          /databases/$(database)/documents/friendCodes/$(request.resource.data.friendCode)
+        ).data.uid == request.auth.uid;
+
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.friendCode == resource.data.friendCode;
+
+      allow delete: if false;
+
+      match /friends/{friendId} {
+        allow read: if signedIn()
+          && request.auth.uid == userId;
+
+        allow create: if signedIn()
+          && request.resource.data.requestId is string
+          && getAfter(
+            /databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)
+          ).data.status == "accepted"
+          && getAfter(
+            /databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)
+          ).data.toUid == request.auth.uid
+          && (
+            (userId == request.auth.uid
+              && friendId == getAfter(
+                /databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)
+              ).data.fromUid)
+            ||
+            (friendId == request.auth.uid
+              && userId == getAfter(
+                /databases/$(database)/documents/friendRequests/$(request.resource.data.requestId)
+              ).data.fromUid)
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // FRIEND CODES
+    match /friendCodes/{code} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+
+    // FRIEND REQUESTS
+    match /friendRequests/{requestId} {
+      allow read: if signedIn()
+        && (
+          resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid
+        );
+
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.status == "pending"
+        && request.resource.data.friendCode is string
+        && get(
+          /databases/$(database)/documents/friendCodes/$(request.resource.data.friendCode)
+        ).data.uid == request.resource.data.toUid;
+
+      allow update: if signedIn()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == "pending"
+        && request.resource.data.status in ["accepted", "rejected"]
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["status"]);
+
+      allow delete: if false;
+    }
+
+    // PERSONAL CHATS
+    match /chats/{chatId} {
+      allow read: if signedIn()
+        && request.auth.uid in resource.data.participants;
+
+      allow create: if signedIn()
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() == 2
+        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.keys().hasOnly([
+          "participants",
+          "lastMessage",
+          "lastSenderUid",
+          "updatedAt"
+        ]);
+
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.lastSenderUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            "lastMessage",
+            "lastSenderUid",
+            "updatedAt"
+          ]);
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isChatMember(chatId);
+
+        allow create: if isChatMemberAfter(chatId)
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000
+          && request.resource.data.keys().hasOnly([
+            "senderUid",
+            "text",
+            "createdAt"
+          ]);
+
+        allow update: if isChatMember(chatId)
+          && onlyHideMessageForSelf();
+
+        allow delete: if isChatMember(chatId)
+          && resource.data.senderUid == request.auth.uid
+          && resource.data.createdAt is timestamp
+          && request.time < resource.data.createdAt + duration.value(24, 'h');
+      }
+    }
+
+    // GROUP CHATS
+    match /groups/{groupId} {
+      allow read: if signedIn()
+        && request.auth.uid in resource.data.memberUids;
+
+      allow create: if signedIn()
+        && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.memberUids is list
+        && request.auth.uid in request.resource.data.memberUids
+        && request.resource.data.memberUids.size() >= 2
+        && request.resource.data.name is string
+        && request.resource.data.keys().hasOnly([
+          "name",
+          "creatorUid",
+          "memberUids",
+          "lastMessage",
+          "createdAt",
+          "updatedAt"
+        ]);
+
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberUids
+        && request.resource.data.memberUids == resource.data.memberUids
+        && request.resource.data.creatorUid == resource.data.creatorUid
+        && request.resource.data.lastSenderUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            "lastMessage",
+            "lastSenderUid",
+            "updatedAt"
+          ]);
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isGroupMember(groupId);
+
+        allow create: if isGroupMember(groupId)
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000
+          && request.resource.data.keys().hasOnly([
+            "senderUid",
+            "text",
+            "createdAt"
+          ]);
+
+        allow update: if isGroupMember(groupId)
+          && onlyHideMessageForSelf();
+
+        allow delete: if isGroupMember(groupId)
+          && resource.data.senderUid == request.auth.uid
+          && resource.data.createdAt is timestamp
+          && request.time < resource.data.createdAt + duration.value(24, 'h');
+      }
+    }
+  }
+}
