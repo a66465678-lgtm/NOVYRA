@@ -64,7 +64,7 @@ class NovyraCallController(
         client = rtc
         audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
         @Suppress("DEPRECATION")
-        audioManager.isSpeakerphoneOn = true
+        audioManager.isSpeakerphoneOn = false
         return true
     }
 
@@ -189,6 +189,12 @@ class NovyraCallController(
 
     fun setMicrophoneEnabled(enabled: Boolean) {
         client?.setMicrophoneEnabled(enabled)
+    }
+
+    @Suppress("DEPRECATION")
+    fun setSpeakerphoneEnabled(enabled: Boolean) {
+        audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+        audioManager.isSpeakerphoneOn = enabled
     }
 
     fun endCall() {
