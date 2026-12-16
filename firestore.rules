@@ -158,7 +158,8 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if isChatMember(chatId);
 
-        allow create: if isChatMemberAfter(chatId)
+        allow create: if (
+          isChatMemberAfter(chatId)
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
@@ -167,7 +168,32 @@ service cloud.firestore {
             "senderUid",
             "text",
             "createdAt"
-          ]);
+          ])
+        ) || (
+          // Only the callee may add a missed-call event for a call that the caller cancelled.
+          isChatMemberAfter(chatId)
+          && request.resource.data.type == "missed_call"
+          && request.resource.data.text == "Пропущенный звонок"
+          && request.resource.data.callId is string
+          && request.resource.data.senderUid ==
+            get(/databases/$(database)/documents/calls/$(request.resource.data.callId)).data.callerUid
+          && request.auth.uid ==
+            get(/databases/$(database)/documents/calls/$(request.resource.data.callId)).data.calleeUid
+          && get(/databases/$(database)/documents/calls/$(request.resource.data.callId)).data.chatId == chatId
+          && get(/databases/$(database)/documents/calls/$(request.resource.data.callId)).data.status == "cancelled"
+          && request.resource.data.createdAt ==
+            get(/databases/$(database)/documents/calls/$(request.resource.data.callId)).data.createdAt
+          && request.resource.data.deletedFor is list
+          && request.auth.uid in request.resource.data.deletedFor
+          && request.resource.data.keys().hasOnly([
+            "senderUid",
+            "text",
+            "createdAt",
+            "type",
+            "callId",
+            "deletedFor"
+          ])
+        );
 
         allow update: if isChatMember(chatId)
           && onlyHideMessageForSelf();
