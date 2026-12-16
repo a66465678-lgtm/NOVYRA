@@ -1332,6 +1332,9 @@ private fun MainScreen(
             },
             onToggleMicrophone = { enabled ->
                 callController.setMicrophoneEnabled(enabled)
+            },
+            onToggleSpeaker = { enabled ->
+                callController.setSpeakerphoneEnabled(enabled)
             }
         )
     }
