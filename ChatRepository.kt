@@ -26,6 +26,30 @@ class ChatRepository(
             .joinToString("_")
     }
 
+    fun ensureChat(
+        myUid: String,
+        friendUid: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        if (myUid.isBlank() || friendUid.isBlank() || myUid == friendUid) {
+            onResult(Result.failure(IllegalArgumentException("Не удалось определить участников чата.")))
+            return
+        }
+        val chatId = getChatId(myUid, friendUid)
+        val chatRef = chats.document(chatId)
+        chatRef.get()
+            .addOnSuccessListener { snapshot ->
+                if (snapshot.exists()) {
+                    onResult(Result.success(Unit))
+                } else {
+                    chatRef.set(mapOf("participants" to listOf(myUid, friendUid).sorted()))
+                        .addOnSuccessListener { onResult(Result.success(Unit)) }
+                        .addOnFailureListener { onResult(Result.failure(it)) }
+                }
+            }
+            .addOnFailureListener { onResult(Result.failure(it)) }
+    }
+
     fun listenMessages(
         chatId: String,
         onChanged: (List<ChatMessage>) -> Unit,
