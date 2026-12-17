@@ -27,32 +27,33 @@ object NovyraPresence {
 
     fun start() {
         val user = FirebaseAuth.getInstance().currentUser ?: return
-        val uid = user.uid
-
+        val status = database().getReference("status").child(user.uid)
         val connection = database().getReference(".info/connected")
-        val status = database().getReference("status").child(uid)
 
         connectionListener?.let { oldListener ->
             connectionRef?.removeEventListener(oldListener)
         }
-
         connectionRef = connection
 
         connectionListener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val connected = snapshot.getValue(Boolean::class.java) == true
+                if (snapshot.getValue(Boolean::class.java) != true) return
 
-                if (connected) {
-                    status.onDisconnect().setValue(
-                        mapOf(
-                            "state" to "offline",
-                            "lastSeen" to ServerValue.TIMESTAMP
-                        )
+                status.onDisconnect().updateChildren(
+                    mapOf(
+                        "state" to "offline",
+                        "lastSeen" to ServerValue.TIMESTAMP
                     )
+                )
 
-                    status.setValue(
+                status.child("showOnlineStatus").get().addOnSuccessListener { setting ->
+                    val showOnline = setting.getValue(Boolean::class.java) ?: true
+                    if (!setting.exists()) {
+                        status.child("showOnlineStatus").setValue(true)
+                    }
+                    status.updateChildren(
                         mapOf(
-                            "state" to "online",
+                            "state" to if (showOnline) "online" else "offline",
                             "lastSeen" to ServerValue.TIMESTAMP
                         )
                     )
@@ -67,6 +68,43 @@ object NovyraPresence {
         connection.addValueEventListener(connectionListener!!)
     }
 
+    fun setShowOnlineStatus(enabled: Boolean) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val status = database().getReference("status").child(uid)
+
+        status.updateChildren(
+            mapOf(
+                "showOnlineStatus" to enabled,
+                "state" to if (enabled) "online" else "offline",
+                "lastSeen" to ServerValue.TIMESTAMP
+            )
+        )
+    }
+
+    fun listenShowOnlineStatus(onChanged: (Boolean) -> Unit): ValueEventListener? {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return null
+        val reference = database().getReference("status").child(uid).child("showOnlineStatus")
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                onChanged(snapshot.getValue(Boolean::class.java) ?: true)
+            }
+
+            override fun onCancelled(error: DatabaseError) {
+                onChanged(true)
+            }
+        }
+        reference.addValueEventListener(listener)
+        return listener
+    }
+
+    fun removeShowOnlineStatusListener(listener: ValueEventListener?) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        if (listener != null) {
+            database().getReference("status").child(uid)
+                .child("showOnlineStatus").removeEventListener(listener)
+        }
+    }
+
     fun listenUserStatus(
         uid: String,
         onChanged: (PresenceStatus) -> Unit
@@ -76,11 +114,13 @@ object NovyraPresence {
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val state = snapshot.child("state").getValue(String::class.java)
+                val showOnline = snapshot.child("showOnlineStatus")
+                    .getValue(Boolean::class.java) ?: true
                 val lastSeen = snapshot.child("lastSeen").getValue(Long::class.java) ?: 0L
 
                 onChanged(
                     PresenceStatus(
-                        isOnline = state == "online",
+                        isOnline = state == "online" && showOnline,
                         lastSeen = lastSeen
                     )
                 )
