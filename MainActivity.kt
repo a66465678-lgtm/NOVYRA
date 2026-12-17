@@ -1,5 +1,7 @@
 package com.example.novyra
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -13,6 +15,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Context
 import android.net.Uri
+import android.content.ContentUris
+import android.provider.MediaStore
 import android.content.Intent
 import android.provider.OpenableColumns
 import android.os.Bundle
@@ -4020,6 +4024,12 @@ private fun ChatScreen(
                     "Файлы" -> attachmentPickerLauncher.launch(arrayOf("*/*"))
                 }
             },
+            onSelectMedia = { item ->
+                selectedAttachments = (selectedAttachments + item).distinctBy { it.uri?.toString() ?: it.name }
+            },
+            onSelectMedia = { item ->
+                selectedAttachments = (selectedAttachments + item).distinctBy { it.uri?.toString() ?: it.name }
+            },
             onCamera = { cameraPreviewLauncher.launch(null) },
             onRemove = { index -> selectedAttachments = selectedAttachments.toMutableList().also { it.removeAt(index) } },
             onSend = { sendSelectedAttachments() },
@@ -4583,142 +4593,180 @@ private fun GroupChatScreen(
 
 
 
+private data class NovyraLocalMedia(val uri: Uri, val name: String, val mimeType: String, val type: String)
+
+private fun queryNovyraMedia(context: Context, tab: String): List<NovyraLocalMedia> {
+    val collection = when(tab) {
+        "Фото" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        "Видео" -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        "Музыка" -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        else -> return emptyList()
+    }
+    val result = mutableListOf<NovyraLocalMedia>()
+    val idCol = MediaStore.MediaColumns._ID
+    val nameCol = MediaStore.MediaColumns.DISPLAY_NAME
+    val mimeCol = MediaStore.MediaColumns.MIME_TYPE
+    context.contentResolver.query(collection, arrayOf(idCol,nameCol,mimeCol), null, null, MediaStore.MediaColumns.DATE_ADDED + " DESC")?.use { cursor ->
+        val idIndex=cursor.getColumnIndexOrThrow(idCol)
+        val nameIndex=cursor.getColumnIndex(nameCol)
+        val mimeIndex=cursor.getColumnIndex(mimeCol)
+        while(cursor.moveToNext()) {
+            val id=cursor.getLong(idIndex)
+            val name=if(nameIndex>=0) cursor.getString(nameIndex).orEmpty() else "Медиа"
+            val mime=if(mimeIndex>=0) cursor.getString(mimeIndex).orEmpty() else ""
+            result.add(NovyraLocalMedia(ContentUris.withAppendedId(collection,id),name.ifBlank{"Медиа"},mime,
+                when(tab){"Фото"->"image";"Видео"->"video";else->"audio"}))
+        }
+    }
+    return result
+}
+
 @Composable
 private fun NovyraAttachmentPanel(
     visible: Boolean,
     selected: List<NovyraAttachmentDraft>,
     onPick: (String) -> Unit,
+    onSelectMedia: (NovyraAttachmentDraft) -> Unit,
     onCamera: () -> Unit,
     onRemove: (Int) -> Unit,
     onSend: () -> Unit,
     sending: Boolean
 ) {
     var tab by rememberSaveable { mutableStateOf("Фото") }
-    AnimatedVisibility(
-        visible = visible,
-        enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(180)),
-        exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(140))
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 5.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = Panel,
-            border = BorderStroke(1.dp, Purple.copy(alpha = 0.30f))
-        ) {
-            Column(
-                Modifier.fillMaxWidth().height(292.dp).padding(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Вложения", color = SoftWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "✕", color = MutedText, fontSize = 20.sp,
-                        modifier = Modifier.clickable { onPick("close") }.padding(horizontal = 7.dp)
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    if (tab == "Фото") {
-                        Column(
-                            Modifier.width(88.dp).clip(RoundedCornerShape(16.dp))
-                                .background(DeepPurple.copy(alpha = 0.30f))
-                                .border(1.dp, Purple.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                                .clickable(onClick = onCamera).padding(9.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(DeepPurple),
-                                contentAlignment = Alignment.Center
-                            ) { Text("📷", color = Color.White, fontSize = 25.sp) }
-                            Spacer(Modifier.height(5.dp))
-                            Text("Камера", color = SoftWhite, fontSize = 11.sp)
-                        }
-                    }
+    val context=LocalContext.current
+    var mediaItems by remember { mutableStateOf<List<NovyraLocalMedia>>(emptyList()) }
+    var permissionRefresh by remember { mutableIntStateOf(0) }
+    val permission=when {
+        Build.VERSION.SDK_INT>=33 && tab=="Фото" -> Manifest.permission.READ_MEDIA_IMAGES
+        Build.VERSION.SDK_INT>=33 && tab=="Видео" -> Manifest.permission.READ_MEDIA_VIDEO
+        Build.VERSION.SDK_INT>=33 && tab=="Музыка" -> Manifest.permission.READ_MEDIA_AUDIO
+        else -> Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    val hasPermission=remember(tab,permissionRefresh) {
+        context.checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED ||
+            (Build.VERSION.SDK_INT>=34 && tab in listOf("Фото","Видео") &&
+            context.checkSelfPermission(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)==PackageManager.PERMISSION_GRANTED)
+    }
+    val permissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        permissionRefresh++
+        if(results.values.none { it }) onPick(tab)
+    }
+    LaunchedEffect(visible,tab,hasPermission) {
+        mediaItems=if(visible && hasPermission && tab in listOf("Фото","Видео","Музыка"))
+            withContext(Dispatchers.IO){queryNovyraMedia(context,tab)} else emptyList()
+    }
+    fun requestMediaPermission() {
+        val permissions=when {
+            Build.VERSION.SDK_INT>=34 && tab=="Фото" -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+            Build.VERSION.SDK_INT>=34 && tab=="Видео" -> arrayOf(Manifest.permission.READ_MEDIA_VIDEO,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+            Build.VERSION.SDK_INT>=33 && tab=="Фото" -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+            Build.VERSION.SDK_INT>=33 && tab=="Видео" -> arrayOf(Manifest.permission.READ_MEDIA_VIDEO)
+            Build.VERSION.SDK_INT>=33 && tab=="Музыка" -> arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
+            else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        permissionLauncher.launch(permissions)
+    }
+    AnimatedVisibility(visible=visible,
+        enter=expandVertically(animationSpec=tween(240))+fadeIn(tween(190)),
+        exit=shrinkVertically(animationSpec=tween(190))+fadeOut(tween(150))) {
+        Surface(Modifier.fillMaxWidth().padding(top=8.dp,bottom=5.dp),shape=RoundedCornerShape(26.dp),
+            color=Panel,border=BorderStroke(1.dp,Purple.copy(alpha=0.34f)),shadowElevation=14.dp) {
+            Column(Modifier.fillMaxWidth().height(455.dp).padding(13.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(
-                            when (tab) {
-                                "Фото" -> "Выбери фотографии"
-                                "Видео" -> "Выбери видео"
-                                "Музыка" -> "Выбери аудио"
-                                else -> "Выбери файлы"
-                            },
-                            color = MutedText, fontSize = 12.sp
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Box(
-                            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(15.dp))
-                                .background(DarkBackground.copy(alpha = 0.55f))
-                                .clickable { onPick(tab) }.padding(12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    when (tab) { "Фото" -> "▧"; "Видео" -> "▶"; "Музыка" -> "♫"; else -> "▤" },
-                                    color = Purple, fontSize = 30.sp
-                                )
-                                Text("Нажми, чтобы выбрать", color = SoftWhite, fontSize = 11.sp)
-                                Text("Можно выбрать несколько", color = MutedText, fontSize = 9.sp)
+                        Text("Вложения",color=SoftWhite,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                        Text(when(tab){"Фото"->"Фотографии с телефона";"Видео"->"Видео из галереи";"Музыка"->"Аудиофайлы на устройстве";else->"Документы и другие файлы"},color=MutedText,fontSize=11.sp)
+                    }
+                    Text("✕",color=MutedText,fontSize=22.sp,modifier=Modifier.clickable{onPick("close")}.padding(8.dp))
+                }
+                Spacer(Modifier.height(9.dp))
+                when(tab) {
+                    "Фото","Видео","Музыка" -> {
+                        if(!hasPermission) {
+                            Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(DarkBackground.copy(alpha=.6f)),contentAlignment=Alignment.Center) {
+                                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                    Text(if(tab=="Фото")"▧" else if(tab=="Видео")"▶" else "♫",color=Purple,fontSize=38.sp)
+                                    Text("Разреши доступ к "+tab.lowercase(),color=SoftWhite,fontSize=13.sp)
+                                    Button(onClick={requestMediaPermission()},colors=ButtonDefaults.buttonColors(containerColor=DeepPurple)){Text("Разрешить доступ")}
+                                    TextButton(onClick={onPick(tab)}){Text("Открыть системную галерею",color=MutedText,fontSize=10.sp)}
+                                }
+                            }
+                        } else if(mediaItems.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(DarkBackground.copy(alpha=.55f)),contentAlignment=Alignment.Center) {
+                                Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                    Text("Медиафайлы не найдены",color=SoftWhite)
+                                    TextButton(onClick={onPick(tab)}){Text("Выбрать через системное окно",color=Purple)}
+                                }
+                            }
+                        } else {
+                            LazyVerticalGrid(columns=GridCells.Fixed(3),modifier=Modifier.weight(1f).fillMaxWidth(),
+                                contentPadding=PaddingValues(3.dp),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                if(tab=="Фото") item {
+                                    Column(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
+                                        .background(DeepPurple.copy(alpha=.42f)).border(1.dp,Purple.copy(alpha=.4f),RoundedCornerShape(14.dp))
+                                        .clickable(onClick=onCamera),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                                        Text("📷",fontSize=30.sp);Text("Камера",color=SoftWhite,fontSize=11.sp)
+                                    }
+                                }
+                                itemsIndexed(mediaItems) { _,media ->
+                                    val chosen=selected.any{it.uri==media.uri}
+                                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
+                                        .border(if(chosen)2.dp else 1.dp,if(chosen)Color(0xFF3998FF) else Purple.copy(alpha=.2f),RoundedCornerShape(14.dp))
+                                        .clickable{onSelectMedia(NovyraAttachmentDraft(uri=media.uri,name=media.name,mimeType=media.mimeType,type=media.type))}) {
+                                        if(media.type=="audio") {
+                                            Column(Modifier.fillMaxSize().background(DarkBackground).padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                                                Text("♫",color=Purple,fontSize=28.sp)
+                                                Text(media.name,color=SoftWhite,fontSize=9.sp,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
+                                            }
+                                        } else {
+                                            AsyncImage(model=media.uri,contentDescription=media.name,modifier=Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                                            if(media.type=="video") Box(Modifier.align(Alignment.Center).size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha=.55f)),contentAlignment=Alignment.Center){Text("▶",color=Color.White)}
+                                        }
+                                        Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(22.dp).clip(CircleShape)
+                                            .background(if(chosen)Color(0xFF258BFF) else Color.Black.copy(alpha=.3f))
+                                            .border(1.dp,Color.White,CircleShape),contentAlignment=Alignment.Center) {
+                                            if(chosen) Text("✓",color=Color.White,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
+                    else -> Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(DarkBackground.copy(alpha=.55f))
+                        .clickable{onPick("Файлы")},contentAlignment=Alignment.Center) {
+                        Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                            Text("▤",color=Purple,fontSize=38.sp);Text("Открыть файлы телефона",color=SoftWhite)
+                            Text("Можно выбрать несколько документов",color=MutedText,fontSize=10.sp)
+                        }
+                    }
                 }
-                if (selected.isNotEmpty()) {
+                if(selected.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        itemsIndexed(selected) { index, item ->
-                            Surface(
-                                color = DeepPurple.copy(alpha = 0.38f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Color(0xFF3998FF))
-                            ) {
-                                Row(
-                                    Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        Modifier.size(16.dp).clip(CircleShape).background(Color(0xFF258BFF)),
-                                        contentAlignment = Alignment.Center
-                                    ) { Text("✓", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(item.name, color = SoftWhite, fontSize = 10.sp, maxLines = 1)
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("×", color = MutedText, modifier = Modifier.clickable { onRemove(index) })
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        itemsIndexed(selected){index,item ->
+                            Surface(color=DeepPurple.copy(alpha=.4f),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,Color(0xFF3998FF))) {
+                                Row(Modifier.padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically) {
+                                    Box(Modifier.size(16.dp).clip(CircleShape).background(Color(0xFF258BFF)),contentAlignment=Alignment.Center){Text("✓",color=Color.White,fontSize=10.sp)}
+                                    Spacer(Modifier.width(5.dp));Text(item.name,color=SoftWhite,fontSize=10.sp,maxLines=1)
+                                    Spacer(Modifier.width(5.dp));Text("×",color=MutedText,modifier=Modifier.clickable{onRemove(index)})
                                 }
                             }
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    listOf("Фото", "Видео", "Музыка", "Файлы").forEach { label ->
-                        val active = tab == label
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                .background(if (active) DeepPurple.copy(alpha = 0.48f) else Color.Transparent)
-                                .clickable { tab = label }.padding(vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                when (label) { "Фото" -> "▧"; "Видео" -> "▶"; "Музыка" -> "♫"; else -> "▤" },
-                                color = if (active) Purple else MutedText, fontSize = 17.sp
-                            )
-                            Text(label, color = if (active) SoftWhite else MutedText, fontSize = 9.sp)
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    listOf("Фото","Видео","Музыка","Файлы").forEach{label ->
+                        val active=tab==label
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if(active)DeepPurple.copy(alpha=.5f) else Color.Transparent)
+                            .clickable{tab=label}.padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                            Text(when(label){"Фото"->"▧";"Видео"->"▶";"Музыка"->"♫";else->"▤"},color=if(active)Purple else MutedText,fontSize=18.sp)
+                            Text(label,color=if(active)SoftWhite else MutedText,fontSize=10.sp)
                         }
                     }
-                    Spacer(Modifier.width(7.dp))
-                    Button(
-                        onClick = onSend,
-                        enabled = selected.isNotEmpty() && !sending,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.size(43.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = DeepPurple)
-                    ) { Text("➤", color = Color.White, fontSize = 19.sp) }
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick=onSend,enabled=selected.isNotEmpty()&&!sending,shape=CircleShape,contentPadding=PaddingValues(0.dp),
+                        modifier=Modifier.size(46.dp),colors=ButtonDefaults.buttonColors(containerColor=DeepPurple)){Text("➤",color=Color.White,fontSize=20.sp)}
                 }
             }
         }
