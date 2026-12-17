@@ -62,7 +62,8 @@ class GroupChatRepository(
                             updatedAt = d.getTimestamp("updatedAt")
                                 ?.toDate()?.time ?: 0L,
                             lastSenderUid = d.getString("lastSenderUid").orEmpty(),
-                            unread = d.getString("lastSenderUid") != uid &&
+                            unread = !d.getString("lastSenderUid").isNullOrBlank() &&
+                                d.getString("lastSenderUid") != uid &&
                                 (d.getTimestamp("updatedAt")?.toDate()?.time ?: 0L) >
                                 (((d.get("readAt") as? Map<*, *>)?.get(uid) as? com.google.firebase.Timestamp)
                                     ?.toDate()?.time ?: 0L)
