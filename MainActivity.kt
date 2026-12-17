@@ -137,6 +137,13 @@ private fun applyNovyraTheme(theme: NovyraThemeOption) {
     SoftWhite = theme.text
 }
 
+private data class UnifiedChatEntry(
+    val friend: Friend? = null,
+    val group: GroupChat? = null,
+    val updatedAt: Long = 0L,
+    val unread: Boolean = false
+)
+
 private data class UserPreview(
     val name: String = "",
     val surname: String = "",
@@ -1801,6 +1808,7 @@ private fun MainScreen(
                         groups = groups,
                         currentUid = currentUid,
                         repository = groupChatRepository,
+                        chatRepository = chatRepository,
                         groupsError = groupsError,
                         onOpenChat = { selectedFriend = it },
                         onOpenGroup = { selectedGroup = it }
@@ -2931,6 +2939,7 @@ private fun ChatsContent(
     groups: List<GroupChat>,
     currentUid: String,
     repository: GroupChatRepository,
+    chatRepository: ChatRepository,
     groupsError: String,
     onOpenChat: (Friend) -> Unit,
     onOpenGroup: (GroupChat) -> Unit
@@ -2942,6 +2951,34 @@ private fun ChatsContent(
     var groupToLeave by remember { mutableStateOf<GroupChat?>(null) }
     var leavingGroup by remember { mutableStateOf(false) }
     var leaveError by remember { mutableStateOf("") }
+    var personalPreviews by remember(currentUid) { mutableStateOf<List<ChatPreview>>(emptyList()) }
+
+    DisposableEffect(currentUid, chatRepository) {
+        val registration = chatRepository.listenMyChatPreviews(
+            currentUid,
+            onChanged = { personalPreviews = it },
+            onError = { /* Keep the existing chat list visible if preview loading fails. */ }
+        )
+        onDispose { registration.remove() }
+    }
+
+    val unifiedEntries = remember(friends, groups, personalPreviews) {
+        val previewsByFriend = personalPreviews.associateBy { it.friendUid }
+        (friends.map { friend ->
+            val preview = previewsByFriend[friend.uid]
+            UnifiedChatEntry(
+                friend = friend,
+                updatedAt = preview?.updatedAt ?: 0L,
+                unread = preview?.unread == true
+            )
+        } + groups.map { group ->
+            UnifiedChatEntry(
+                group = group,
+                updatedAt = group.updatedAt,
+                unread = group.unread
+            )
+        }).sortedByDescending { it.updatedAt }
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -2968,7 +3005,7 @@ private fun ChatsContent(
             Spacer(Modifier.height(6.dp))
         }
 
-        if (friends.isEmpty() && groups.isEmpty()) {
+        if (unifiedEntries.isEmpty()) {
             EmptyContent(symbol = "✉", title = "Пока нет чатов", subtitle = "Добавь друзей или создай группу.")
         } else {
             LazyColumn(
@@ -2976,40 +3013,35 @@ private fun ChatsContent(
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 contentPadding = PaddingValues(bottom = 8.dp)
             ) {
-                if (groups.isNotEmpty()) {
-                    item(key = "groups_title") {
-                        Text("ГРУППЫ", color = MutedText, fontSize = 10.sp, letterSpacing = 1.5.sp)
-                    }
-                    items(groups, key = { "group_${it.id}" }) { group ->
+                items(unifiedEntries, key = { entry ->
+                    entry.friend?.let { "personal_${it.uid}" } ?: "group_${entry.group?.id.orEmpty()}"
+                }) { entry ->
+                    val friend = entry.friend
+                    val group = entry.group
+                    if (friend != null) {
+                        FriendRow(
+                            name = listOf(friend.name, friend.surname).filter { it.isNotBlank() }.joinToString(" "),
+                            subtitle = personalPreviews.firstOrNull { it.friendUid == friend.uid }
+                                ?.lastMessage?.ifBlank { "Личная переписка" } ?: "Личная переписка",
+                            avatarUrl = friend.avatarUrl,
+                            presenceUid = friend.uid,
+                            showUnread = entry.unread,
+                            onClick = { onOpenChat(friend) }
+                        )
+                    } else if (group != null) {
                         FriendRow(
                             name = group.name,
-                            subtitle = group.lastMessage.ifBlank { "Групповая переписка · ${group.memberUids.size} участников" },
+                            subtitle = group.lastMessage.ifBlank { "Группа · ${group.memberUids.size} участников" },
+                            showUnread = entry.unread,
                             onClick = { onOpenGroup(group) },
                             onLongClick = { leaveError = ""; groupToLeave = group }
                         )
                     }
-                    item(key = "personal_chats_title") {
-                        Spacer(Modifier.height(5.dp))
-                        Text("ЛИЧНЫЕ ЧАТЫ", color = MutedText, fontSize = 10.sp, letterSpacing = 1.5.sp)
-                    }
-                } else {
-                    item(key = "personal_chats_title") {
-                        Text("ЛИЧНЫЕ ЧАТЫ", color = MutedText, fontSize = 10.sp, letterSpacing = 1.5.sp)
-                    }
-                }
-
-                items(friends, key = { "personal_${it.uid}" }) { friend ->
-                    FriendRow(
-                        name = listOf(friend.name, friend.surname).filter { it.isNotBlank() }.joinToString(" "),
-                        subtitle = friend.about.ifBlank { "Нажми, чтобы открыть чат" },
-                        avatarUrl = friend.avatarUrl,
-                        presenceUid = friend.uid,
-                        onClick = { onOpenChat(friend) }
-                    )
                 }
             }
         }
     }
+
 
     groupToLeave?.let { group ->
         AlertDialog(
@@ -3125,7 +3157,8 @@ private fun FriendRow(
     avatarUrl: String = "",
     presenceUid: String = "",
     onClick: () -> Unit = {},
-    onLongClick: (() -> Unit)? = null
+    onLongClick: (() -> Unit)? = null,
+    showUnread: Boolean = false
 ) {
     Card(
         modifier = Modifier
@@ -3191,6 +3224,17 @@ private fun FriendRow(
                 }
             }
 
+            if (showUnread) {
+                Box(
+                    Modifier.size(24.dp).clip(CircleShape)
+                        .background(Purple.copy(alpha = 0.18f))
+                        .border(1.dp, Purple.copy(alpha = 0.65f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("!", color = Purple, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.width(6.dp))
+            }
             Text("›", color = Purple, fontSize = 26.sp)
         }
     }
@@ -3498,6 +3542,7 @@ private fun ChatScreen(
             chatId = chatId,
             onChanged = { updatedMessages ->
                 messages = updatedMessages
+                repository.markRead(chatId, myUid)
                 errorMessage = ""
             },
             onError = { exception ->
@@ -3901,7 +3946,7 @@ private fun GroupChatScreen(
     DisposableEffect(group.id) {
         val registration = repository.listenMessages(
             group.id,
-            { messages = it; error = "" },
+            { messages = it; repository.markRead(group.id, myUid); error = "" },
             { error = it.localizedMessage ?: "Не удалось загрузить сообщения." }
         )
         onDispose { registration.remove() }
