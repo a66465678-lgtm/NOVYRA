@@ -3626,7 +3626,7 @@ private fun ChatScreen(
             uploadNovyraAttachment(attachmentContext, drafts[index], "chatAttachments/$chatId/$myUid") { uploaded ->
                 uploaded.onSuccess { info ->
                     repository.sendMessage(myUid, friend.uid, encodeNovyraAttachmentMessage(info)) { sent ->
-                        sent.onSuccess { uploadAt(index + 1) }.onFailure {
+                        sent.onSuccess { selectedAttachments = selectedAttachments.drop(1); uploadAt(index + 1) }.onFailure {
                             sending = false
                             errorMessage = it.localizedMessage ?: "Не удалось отправить вложение."
                         }
