@@ -82,7 +82,9 @@ fun uploadNovyraAttachment(
             val uri = draft.uri ?: throw IllegalArgumentException("Файл недоступен.")
             val stream = context.contentResolver.openInputStream(uri)
                 ?: throw IllegalArgumentException("Не удалось открыть выбранный файл.")
-            reference.putStream(stream, metadata).addOnCompleteListener { stream.close() }
+            val uploadTask = reference.putStream(stream, metadata)
+            uploadTask.addOnCompleteListener { stream.close() }
+            uploadTask
         }
 
         task.addOnSuccessListener {
