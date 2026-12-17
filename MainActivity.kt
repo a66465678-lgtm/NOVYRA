@@ -3738,34 +3738,6 @@ private fun ChatScreen(
             )
         }
 
-        if (showBulkDeleteMenu) {
-            MessageBulkDeleteMenu(
-                canDeleteForEveryone = canDeleteSelectedForEveryone,
-                deleting = bulkDeleting,
-                onDeleteForEveryone = {
-                    bulkDeleting = true
-                    repository.deleteManyForEveryone(group.id, selectedMessages, myUid) { result ->
-                        bulkDeleting = false
-                        result.onSuccess {
-                            selectedMessageIds = emptySet()
-                            showBulkDeleteMenu = false
-                        }.onFailure { error = it.localizedMessage ?: "Не удалось удалить выбранные сообщения у всех." }
-                    }
-                },
-                onDeleteForMe = {
-                    bulkDeleting = true
-                    repository.deleteManyForMe(group.id, selectedMessages, myUid) { result ->
-                        bulkDeleting = false
-                        result.onSuccess {
-                            selectedMessageIds = emptySet()
-                            showBulkDeleteMenu = false
-                        }.onFailure { error = it.localizedMessage ?: "Не удалось удалить выбранные сообщения." }
-                    }
-                },
-                onCancel = { showBulkDeleteMenu = false }
-            )
-        }
-
         if (visibleMessages.isNotEmpty() && !isNearBottom) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Box(
@@ -4204,6 +4176,34 @@ private fun GroupChatScreen(
                     }
                 }
             }
+        }
+
+        if (showBulkDeleteMenu) {
+            MessageBulkDeleteMenu(
+                canDeleteForEveryone = canDeleteSelectedForEveryone,
+                deleting = bulkDeleting,
+                onDeleteForEveryone = {
+                    bulkDeleting = true
+                    repository.deleteManyForEveryone(group.id, selectedMessages, myUid) { result ->
+                        bulkDeleting = false
+                        result.onSuccess {
+                            selectedMessageIds = emptySet()
+                            showBulkDeleteMenu = false
+                        }.onFailure { error = it.localizedMessage ?: "Не удалось удалить выбранные сообщения у всех." }
+                    }
+                },
+                onDeleteForMe = {
+                    bulkDeleting = true
+                    repository.deleteManyForMe(group.id, selectedMessages, myUid) { result ->
+                        bulkDeleting = false
+                        result.onSuccess {
+                            selectedMessageIds = emptySet()
+                            showBulkDeleteMenu = false
+                        }.onFailure { error = it.localizedMessage ?: "Не удалось удалить выбранные сообщения." }
+                    }
+                },
+                onCancel = { showBulkDeleteMenu = false }
+            )
         }
 
         if (visibleMessages.isNotEmpty() && !isNearBottom) {
