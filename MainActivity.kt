@@ -1,4 +1,9 @@
 package com.example.novyra
+import java.net.URL
+import androidx.compose.ui.window.DialogProperties
+import android.widget.Toast
+import android.os.Environment
+import android.content.ContentValues
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -4779,31 +4784,24 @@ private fun NovyraAttachmentPanel(
 @Composable
 private fun NovyraAttachmentMessage(info: NovyraAttachmentInfo) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
-    var resolvedUrl by remember(info.url) {
-        mutableStateOf<String?>(null)
-    }
-    var loading by remember(info.url) {
-        mutableStateOf(true)
-    }
-    var loadError by remember(info.url) {
-        mutableStateOf<String?>(null)
-    }
-    var showFullImage by remember(info.url) {
-        mutableStateOf(false)
-    }
+    var resolvedUrl by remember(info.url) { mutableStateOf<String?>(null) }
+    var loading by remember(info.url) { mutableStateOf(true) }
+    var loadError by remember(info.url) { mutableStateOf<String?>(null) }
+    var showFullImage by remember(info.url) { mutableStateOf(false) }
+    var showImageActions by remember(info.url) { mutableStateOf(false) }
+    var downloading by remember(info.url) { mutableStateOf(false) }
 
     LaunchedEffect(info.url) {
         loading = true
         loadError = null
-
         resolveNovyraAttachmentUrl(info) { result ->
-            result.onSuccess { url ->
-                resolvedUrl = url
+            result.onSuccess {
+                resolvedUrl = it
                 loading = false
-            }.onFailure { error ->
-                loadError = error.localizedMessage
-                    ?: "Не удалось загрузить вложение."
+            }.onFailure {
+                loadError = it.localizedMessage ?: "Не удалось загрузить вложение."
                 loading = false
             }
         }
@@ -4823,7 +4821,8 @@ private fun NovyraAttachmentMessage(info: NovyraAttachmentInfo) {
         return
     }
 
-    if (resolvedUrl == null) {
+    val imageUrl = resolvedUrl
+    if (imageUrl == null) {
         Text(
             text = loadError ?: "Не удалось загрузить вложение.",
             color = Color(0xFFFF7777),
@@ -4834,58 +4833,115 @@ private fun NovyraAttachmentMessage(info: NovyraAttachmentInfo) {
     }
 
     if (info.type == "image") {
-        var imageError by remember(resolvedUrl) {
-            mutableStateOf<String?>(null)
-        }
-
-        if (imageError != null) {
-            Text(
-                text = imageError ?: "Ошибка изображения",
-                color = Color(0xFFFF7777),
-                modifier = Modifier.padding(12.dp),
-                fontSize = 12.sp
-            )
-        } else {
-            AsyncImage(
-                model = resolvedUrl,
-                contentDescription = info.name,
-                modifier = Modifier
-                    .widthIn(max = 245.dp)
-                    .heightIn(max = 220.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .clickable {
+        AsyncImage(
+            model = imageUrl,
+            contentDescription = info.name,
+            modifier = Modifier
+                .widthIn(max = 245.dp)
+                .heightIn(max = 220.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .combinedClickable(
+                    onClick = {
                         showFullImage = true
+                        showImageActions = false
                     },
-                contentScale = ContentScale.Crop,
-                onError = {
-                    imageError = it.result.throwable.localizedMessage
-                        ?: "Не удалось показать изображение."
-                }
-            )
-        }
+                    onLongClick = {
+                        showFullImage = true
+                        showImageActions = true
+                    }
+                ),
+            contentScale = ContentScale.Crop
+        )
 
         if (showFullImage) {
             Dialog(
                 onDismissRequest = {
                     showFullImage = false
-                }
+                    showImageActions = false
+                },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
-                Surface(
-                    color = DarkBackground,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
                 ) {
                     AsyncImage(
-                        model = resolvedUrl,
+                        model = imageUrl,
                         contentDescription = info.name,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 620.dp)
-                            .clickable {
-                                showFullImage = false
-                            },
+                            .fillMaxSize()
+                            .combinedClickable(
+                                onClick = { showImageActions = !showImageActions },
+                                onLongClick = { showImageActions = true }
+                            ),
                         contentScale = ContentScale.Fit
                     )
+
+                    if (showImageActions) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.TopCenter)
+                                .background(Color.Black.copy(alpha = 0.78f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = info.name,
+                                color = Color.White,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontSize = 14.sp
+                            )
+
+                            TextButton(
+                                enabled = !downloading,
+                                onClick = {
+                                    if (!downloading) {
+                                        downloading = true
+                                        scope.launch {
+                                            val result = saveNovyraImageToGallery(
+                                                context = context,
+                                                imageUrl = imageUrl,
+                                                fileName = info.name
+                                            )
+                                            downloading = false
+                                            Toast.makeText(
+                                                context,
+                                                if (result.isSuccess) {
+                                                    "Фотография сохранена в Pictures/NOVYRA"
+                                                } else {
+                                                    "Не удалось сохранить фотографию: ${result.exceptionOrNull()?.localizedMessage ?: "ошибка"}"
+                                                },
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            ) {
+                                if (downloading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = Color.White,
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Text("↓", color = Color.White, fontSize = 26.sp)
+                                }
+                            }
+
+                            TextButton(
+                                onClick = {
+                                    showFullImage = false
+                                    showImageActions = false
+                                }
+                            ) {
+                                Text("×", color = Color.White, fontSize = 26.sp)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -4899,16 +4955,21 @@ private fun NovyraAttachmentMessage(info: NovyraAttachmentInfo) {
                     try {
                         val intent = Intent(Intent.ACTION_VIEW).apply {
                             setDataAndType(
-                                Uri.parse(resolvedUrl),
+                                Uri.parse(imageUrl),
                                 info.mimeType.ifBlank { "*/*" }
                             )
                             addFlags(
                                 Intent.FLAG_ACTIVITY_NEW_TASK or
-                                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
                             )
                         }
                         context.startActivity(intent)
                     } catch (_: Exception) {
+                        Toast.makeText(
+                            context,
+                            "Не удалось открыть файл",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
                 .padding(12.dp),
@@ -4933,6 +4994,81 @@ private fun NovyraAttachmentMessage(info: NovyraAttachmentInfo) {
     }
 }
 
+private suspend fun saveNovyraImageToGallery(
+    context: Context,
+    imageUrl: String,
+    fileName: String
+): Result<Unit> = withContext(Dispatchers.IO) {
+    var insertedUri: Uri? = null
+    var connection: java.net.HttpURLConnection? = null
+
+    try {
+        connection = (URL(imageUrl).openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 30000
+            requestMethod = "GET"
+            connect()
+        }
+
+        if (connection.responseCode !in 200..299) {
+            error("Сервер вернул код ${connection.responseCode}")
+        }
+
+        val mimeType = connection.contentType
+            ?.substringBefore(";")
+            ?.takeIf { it.startsWith("image/") }
+            ?: "image/jpeg"
+
+        val cleanName = fileName
+            .substringAfterLast("/")
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .ifBlank { "NOVYRA_image.jpg" }
+            .let { name ->
+                if (name.contains(".")) name
+                else name + if (mimeType == "image/png") ".png" else ".jpg"
+            }
+
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, cleanName)
+            put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(
+                    MediaStore.Images.Media.RELATIVE_PATH,
+                    "${Environment.DIRECTORY_PICTURES}/NOVYRA"
+                )
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+
+        insertedUri = resolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            values
+        ) ?: error("Не удалось создать файл в галерее")
+
+        connection.inputStream.use { input ->
+            resolver.openOutputStream(insertedUri!!, "w")?.use { output ->
+                input.copyTo(output)
+            } ?: error("Не удалось записать фотографию")
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val completedValues = ContentValues().apply {
+                put(MediaStore.Images.Media.IS_PENDING, 0)
+            }
+            resolver.update(insertedUri!!, completedValues, null, null)
+        }
+
+        Result.success(Unit)
+    } catch (error: Exception) {
+        insertedUri?.let { uri ->
+            context.contentResolver.delete(uri, null, null)
+        }
+        Result.failure(error)
+    } finally {
+        connection?.disconnect()
+    }
+}
 
 @Composable
 private fun HomeContent(name: String) {
