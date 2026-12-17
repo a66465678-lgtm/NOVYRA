@@ -705,6 +705,9 @@ fun NovyraApp() {
     var incomingRingtoneName by rememberSaveable {
         mutableStateOf(prefs.getString("incoming_ringtone_name", null))
     }
+    var snowEnabled by rememberSaveable {
+        mutableStateOf(prefs.getBoolean("snow_animation_enabled", true))
+    }
 
     val ringtonePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -1163,6 +1166,11 @@ fun NovyraApp() {
                     onThemeSelected = { selectedThemeName = it },
                     incomingRingtoneUri = incomingRingtoneUri,
                     incomingRingtoneName = incomingRingtoneName,
+                    snowEnabled = snowEnabled,
+                    onSnowEnabledChange = { enabled ->
+                        snowEnabled = enabled
+                        prefs.edit().putBoolean("snow_animation_enabled", enabled).apply()
+                    },
                     onSelectDefaultRingtone = {
                         incomingRingtoneUri = null
                         incomingRingtoneName = null
@@ -1665,6 +1673,8 @@ private fun MainScreen(
     onThemeSelected: (String) -> Unit,
     incomingRingtoneUri: String?,
     incomingRingtoneName: String?,
+    snowEnabled: Boolean,
+    onSnowEnabledChange: (Boolean) -> Unit,
     onSelectDefaultRingtone: () -> Unit,
     onAddRingtone: () -> Unit,
     name: String,
@@ -1689,6 +1699,7 @@ private fun MainScreen(
 ) {
     var showThemePicker by remember { mutableStateOf(false) }
     var showRingtonePicker by remember { mutableStateOf(false) }
+    var showSnowSettings by remember { mutableStateOf(false) }
     var showSecuritySettings by remember { mutableStateOf(false) }
     var selectedFriend by remember { mutableStateOf<Friend?>(null) }
     var selectedGroup by remember { mutableStateOf<GroupChat?>(null) }
@@ -1743,10 +1754,11 @@ private fun MainScreen(
         onDispose { registration.remove() }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .weight(1f)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .weight(1f)
                 .fillMaxWidth()
         ) {
             val openedGroup = selectedGroup
@@ -1824,6 +1836,12 @@ private fun MainScreen(
                                 onAddOwn = onAddRingtone,
                                 onBack = { showRingtonePicker = false }
                             )
+                        } else if (showSnowSettings) {
+                            SnowSettingsContent(
+                                enabled = snowEnabled,
+                                onEnabledChange = onSnowEnabledChange,
+                                onBack = { showSnowSettings = false }
+                            )
                         } else if (showThemePicker) {
                             ThemePickerContent(
                                 selectedThemeName = selectedThemeName,
@@ -1834,6 +1852,7 @@ private fun MainScreen(
                             SettingsContent(
                                 onOpenThemes = { showThemePicker = true },
                                 onOpenRingtones = { showRingtonePicker = true },
+                                onOpenSnow = { showSnowSettings = true },
                                 onOpenSecurity = { showSecuritySettings = true }
                             )
                         }
@@ -1952,6 +1971,11 @@ private fun MainScreen(
             }
         )
     }
+
+        if (snowEnabled) {
+            SnowfallOverlay()
+        }
+    }
 }
 
 @Composable
@@ -1977,6 +2001,7 @@ private fun NavigationBarAnimatedIcon(
 private fun SettingsContent(
     onOpenThemes: () -> Unit,
     onOpenRingtones: () -> Unit,
+    onOpenSnow: () -> Unit,
     onOpenSecurity: () -> Unit
 ) {
     Column(
@@ -2085,6 +2110,145 @@ private fun SettingsContent(
                 }
                 Text("›", color = Purple, fontSize = 30.sp)
             }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenSnow),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(19.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(
+                        Brush.linearGradient(listOf(Color(0xFFB7E8FF), Color(0xFF668EDB)))
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("❄", color = Color.White, fontSize = 27.sp)
+                }
+                Spacer(Modifier.width(15.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Анимация снега", color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Добавь падающие снежинки в NOVYRA.", color = MutedText, fontSize = 12.sp)
+                }
+                Text("›", color = Purple, fontSize = 30.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SnowSettingsContent(
+    enabled: Boolean,
+    onEnabledChange: (Boolean) -> Unit,
+    onBack: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        TextButton(
+            onClick = onBack,
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+        ) {
+            Text("‹  Настройки", color = Purple, fontSize = 14.sp)
+        }
+
+        Text("Анимация снега", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(22.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Снег",
+                        color = SoftWhite,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        if (enabled) "Снежинки падают поверх экранов NOVYRA."
+                        else "Анимация снега отключена.",
+                        color = MutedText,
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onEnabledChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = Color(0xFF20B96B),
+                        checkedBorderColor = Color(0xFF20B96B),
+                        uncheckedThumbColor = Color(0xFFB8B8B8),
+                        uncheckedTrackColor = Color(0xFF55515C),
+                        uncheckedBorderColor = Color(0xFF77717F)
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SnowfallOverlay() {
+    val transition = rememberInfiniteTransition()
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 14000),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "novyra_snowfall"
+    )
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val width = size.width
+        val height = size.height
+        val density = this
+        val tau = 6.283185f
+
+        repeat(34) { index ->
+            val phase = (index * 0.6180339f) % 1f
+            val speed = 0.55f + (index % 5) * 0.13f
+            val travel = (progress * speed + phase) % 1f
+            val y = travel * height
+            val drift = kotlin.math.sin((progress * tau + phase * tau).toDouble()).toFloat()
+            val xBase = ((index * 0.173205f) % 1f) * width
+            val x = (xBase + drift * (7f + (index % 4) * 3f) * density.density)
+                .coerceIn(2f, width - 2f)
+            val radius = (1.0f + (index % 3) * 0.55f) * density.density
+            val alpha = 0.32f + (index % 4) * 0.12f
+
+            drawCircle(
+                color = Color.White.copy(alpha = alpha),
+                radius = radius,
+                center = Offset(x, y)
+            )
         }
     }
 }
