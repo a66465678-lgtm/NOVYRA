@@ -3212,6 +3212,11 @@ private fun MessageSelectionToolbar(
     ) {
         Text("$selectedCount выбрано", modifier = Modifier.weight(1f), color = SoftWhite,
             fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Box(Modifier.size(42.dp).clip(CircleShape).background(Panel).clickable(onClick = onClose),
+            contentAlignment = Alignment.Center) {
+            Text("×", color = MutedText, fontSize = 27.sp)
+        }
+        Spacer(Modifier.width(8.dp))
         Box(Modifier.size(42.dp).clip(CircleShape).background(DeepPurple.copy(alpha = 0.32f))
             .clickable(onClick = onCopy), contentAlignment = Alignment.Center) {
             Text("▤", color = Purple, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -3221,11 +3226,6 @@ private fun MessageSelectionToolbar(
             .border(1.dp, Color(0xFFFF596B).copy(alpha = 0.55f), CircleShape)
             .clickable(onClick = onDelete), contentAlignment = Alignment.Center) {
             Text("▣", color = Color(0xFFFF596B), fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(42.dp).clip(CircleShape).background(Panel).clickable(onClick = onClose),
-            contentAlignment = Alignment.Center) {
-            Text("×", color = MutedText, fontSize = 27.sp)
         }
     }
 }
@@ -3263,7 +3263,7 @@ private fun MessageBulkDeleteMenu(
             Spacer(Modifier.height(8.dp))
             if (canDeleteForEveryone) {
                 TextButton(onClick = onDeleteForEveryone, enabled = !deleting, modifier = Modifier.fillMaxWidth()) {
-                    Text("Удалить у всех", color = Color(0xFFFF7B86), fontWeight = FontWeight.SemiBold)
+                    Text("Удалить у всех (в течение 24 часов)", color = Color(0xFFFF7B86), fontWeight = FontWeight.SemiBold)
                 }
             }
             TextButton(onClick = onDeleteForMe, enabled = !deleting, modifier = Modifier.fillMaxWidth()) {
