@@ -212,7 +212,7 @@ class GroupChatRepository(
         batch.set(
             groupRef,
             mapOf(
-                "lastMessage" to clean,
+                "lastMessage" to if (clean.startsWith("__NOVYRA_ATTACHMENT__:")) "📎 Вложение" else clean,
                 "lastSenderUid" to senderUid,
                 "updatedAt" to FieldValue.serverTimestamp()
             ),
