@@ -6,6 +6,14 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 
+data class ChatPreview(
+    val chatId: String = "",
+    val friendUid: String = "",
+    val lastMessage: String = "",
+    val updatedAt: Long = 0L,
+    val unread: Boolean = false
+)
+
 data class ChatMessage(
     val id: String = "",
     val senderUid: String = "",
@@ -48,6 +56,43 @@ class ChatRepository(
                 }
             }
             .addOnFailureListener { onResult(Result.failure(it)) }
+    }
+
+    fun listenMyChatPreviews(
+        uid: String,
+        onChanged: (List<ChatPreview>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+        return chats.whereArrayContains("participants", uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+                val result = snapshot?.documents?.mapNotNull { document ->
+                    val participants = (document.get("participants") as? List<*>)
+                        ?.filterIsInstance<String>().orEmpty()
+                    val friendUid = participants.firstOrNull { it != uid } ?: return@mapNotNull null
+                    val updatedAt = document.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                    val readAt = (document.get("readAt") as? Map<*, *>)
+                        ?.get(uid) as? com.google.firebase.Timestamp
+                    val readAtMillis = readAt?.toDate()?.time ?: 0L
+                    ChatPreview(
+                        chatId = document.id,
+                        friendUid = friendUid,
+                        lastMessage = document.getString("lastMessage").orEmpty(),
+                        updatedAt = updatedAt,
+                        unread = document.getString("lastSenderUid") != uid &&
+                            updatedAt > 0L && updatedAt > readAtMillis
+                    )
+                }.orEmpty().sortedByDescending { it.updatedAt }
+                onChanged(result)
+            }
+    }
+
+    fun markRead(chatId: String, uid: String) {
+        if (chatId.isBlank() || uid.isBlank()) return
+        chats.document(chatId).update("readAt.$uid", FieldValue.serverTimestamp())
     }
 
     fun listenMessages(
