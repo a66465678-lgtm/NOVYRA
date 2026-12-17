@@ -82,7 +82,8 @@ class ChatRepository(
                         friendUid = friendUid,
                         lastMessage = document.getString("lastMessage").orEmpty(),
                         updatedAt = updatedAt,
-                        unread = document.getString("lastSenderUid") != uid &&
+                        unread = !document.getString("lastSenderUid").isNullOrBlank() &&
+                            document.getString("lastSenderUid") != uid &&
                             updatedAt > 0L && updatedAt > readAtMillis
                     )
                 }.orEmpty().sortedByDescending { it.updatedAt }
