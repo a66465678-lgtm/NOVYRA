@@ -12,7 +12,9 @@ data class GroupChat(
     val name: String = "",
     val memberUids: List<String> = emptyList(),
     val lastMessage: String = "",
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val lastSenderUid: String = "",
+    val unread: Boolean = false
 )
 
 data class GroupChatMessage(
@@ -58,7 +60,12 @@ class GroupChatRepository(
                                 .orEmpty(),
                             lastMessage = d.getString("lastMessage").orEmpty(),
                             updatedAt = d.getTimestamp("updatedAt")
-                                ?.toDate()?.time ?: 0L
+                                ?.toDate()?.time ?: 0L,
+                            lastSenderUid = d.getString("lastSenderUid").orEmpty(),
+                            unread = d.getString("lastSenderUid") != uid &&
+                                (d.getTimestamp("updatedAt")?.toDate()?.time ?: 0L) >
+                                (((d.get("readAt") as? Map<*, *>)?.get(uid) as? com.google.firebase.Timestamp)
+                                    ?.toDate()?.time ?: 0L)
                         )
                     }
                     .orEmpty()
@@ -66,6 +73,11 @@ class GroupChatRepository(
 
                 onChanged(result)
             }
+    }
+
+    fun markRead(groupId: String, uid: String) {
+        if (groupId.isBlank() || uid.isBlank()) return
+        groups.document(groupId).update("readAt.$uid", FieldValue.serverTimestamp())
     }
 
     fun createGroup(
