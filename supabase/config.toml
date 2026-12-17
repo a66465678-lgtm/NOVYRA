@@ -1,0 +1,4 @@
+[functions.novyra-attachments]
+# The function verifies Firebase ID tokens itself.
+# Supabase's gateway must not expect a Supabase Auth JWT.
+verify_jwt = false
