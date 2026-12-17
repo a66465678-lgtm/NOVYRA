@@ -1676,6 +1676,24 @@ private fun MainScreen(
         NovyraCallController(context, currentUid, callRepository) { callState = it }
     }
 
+    val incomingCallPermissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                incomingCall?.let { call ->
+                    incomingCall = null
+                    callController.acceptIncoming(call)
+                }
+            } else {
+                android.widget.Toast.makeText(
+                    context,
+                    "Для ответа на звонок нужен доступ к микрофону.",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
     DisposableEffect(callController) {
         onDispose { callController.dispose() }
     }
@@ -1847,8 +1865,19 @@ private fun MainScreen(
             status = "incoming",
             ringtoneUri = incomingRingtoneUri,
             onAccept = {
-                incomingCall = null
-                callController.acceptIncoming(pendingCall)
+                val hasMicrophonePermission =
+                    context.checkSelfPermission(
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+
+                if (hasMicrophonePermission) {
+                    incomingCall = null
+                    callController.acceptIncoming(pendingCall)
+                } else {
+                    incomingCallPermissionLauncher.launch(
+                        Manifest.permission.RECORD_AUDIO
+                    )
+                }
             },
             onReject = {
                 callController.rejectIncoming(pendingCall)
