@@ -145,13 +145,27 @@ service cloud.firestore {
       allow update: if signedIn()
         && request.auth.uid in resource.data.participants
         && request.resource.data.participants == resource.data.participants
-        && request.resource.data.lastSenderUid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly([
-            "lastMessage",
-            "lastSenderUid",
-            "updatedAt"
-          ]);
+        && (
+          (
+            request.resource.data.lastSenderUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                "lastMessage",
+                "lastSenderUid",
+                "updatedAt"
+              ])
+          )
+          ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["readAt"])
+            && request.resource.data.readAt is map
+            && request.resource.data.readAt.diff(
+              resource.data.get("readAt", {})
+            ).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.readAt[request.auth.uid] == request.time
+          )
+        );
 
       allow delete: if false;
 
@@ -345,6 +359,16 @@ service cloud.firestore {
             && request.resource.data.lastSenderUid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(["memberUids", "lastMessage", "lastSenderUid", "updatedAt"])
+          )
+          ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(["readAt"])
+            && request.resource.data.readAt is map
+            && request.resource.data.readAt.diff(
+              resource.data.get("readAt", {})
+            ).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.readAt[request.auth.uid] == request.time
           )
         );
 
