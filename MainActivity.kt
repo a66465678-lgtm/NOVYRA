@@ -87,12 +87,12 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.storage.FirebaseStorage
 import coil.compose.AsyncImage
 
-private var Purple by mutableStateOf(Color(0xFFB978FF))
-private var DeepPurple by mutableStateOf(Color(0xFF7135C8))
-private var DarkBackground by mutableStateOf(Color(0xFF090611))
-private var Panel by mutableStateOf(Color(0xFF191324))
-private var MutedText by mutableStateOf(Color(0xFFBDB3C9))
-private var SoftWhite by mutableStateOf(Color(0xFFFFFAFF))
+private var Purple by mutableStateOf(Color(0xFFC58BFF))
+private var DeepPurple by mutableStateOf(Color(0xFF7B3FE4))
+private var DarkBackground by mutableStateOf(Color(0xFF080611))
+private var Panel by mutableStateOf(Color(0xFF1B1428))
+private var MutedText by mutableStateOf(Color(0xFFC2B6D2))
+private var SoftWhite by mutableStateOf(Color(0xFFFFF9FF))
 
 private data class NovyraThemeOption(
     val name: String,
@@ -107,7 +107,7 @@ private data class NovyraThemeOption(
 )
 
 private val novyraThemes = listOf(
-    NovyraThemeOption("NOVYRA Purple", Color(0xFF090611), Color(0xFF191324), Color(0xFFB978FF), Color(0xFF7135C8), Color(0xFFBDB3C9), description = "Фирменная фиолетовая тема."),
+    NovyraThemeOption("NOVYRA Purple", Color(0xFF080611), Color(0xFF1B1428), Color(0xFFC58BFF), Color(0xFF7B3FE4), Color(0xFFC2B6D2), description = "Фирменная фиолетовая тема."),
     NovyraThemeOption("Midnight Blue", Color(0xFF07101F), Color(0xFF111E32), Color(0xFF75B8FF), Color(0xFF2864B8), Color(0xFFAFBED2), description = "Спокойные полуночные оттенки."),
     NovyraThemeOption("Ocean", Color(0xFF061517), Color(0xFF102629), Color(0xFF5DE0D0), Color(0xFF087F83), Color(0xFFA9C9C7), description = "Глубокий цвет океана."),
     NovyraThemeOption("Emerald", Color(0xFF07150F), Color(0xFF14271D), Color(0xFF72E6A1), Color(0xFF23834D), Color(0xFFB1C9B9), description = "Изумрудные оттенки."),
@@ -928,14 +928,37 @@ fun NovyraApp() {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(
-                        Panel,
-                        DarkBackground,
-                        DarkBackground
+                    colorStops = arrayOf(
+                        0.0f to Color(0xFF171026),
+                        0.42f to DarkBackground,
+                        1.0f to Color(0xFF090713)
                     )
                 )
             )
     ) {
+        // Мягкие фоновые свечения: декоративный слой, не перехватывает нажатия.
+        Canvas(Modifier.fillMaxSize()) {
+            val upperGlowCenter = Offset(size.width * 0.94f, size.height * 0.10f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Purple.copy(alpha = 0.19f), Color.Transparent),
+                    center = upperGlowCenter,
+                    radius = size.width * 0.82f
+                ),
+                radius = size.width * 0.82f,
+                center = upperGlowCenter
+            )
+            val lowerGlowCenter = Offset(size.width * 0.02f, size.height * 0.88f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(DeepPurple.copy(alpha = 0.13f), Color.Transparent),
+                    center = lowerGlowCenter,
+                    radius = size.width * 0.72f
+                ),
+                radius = size.width * 0.72f,
+                center = lowerGlowCenter
+            )
+        }
         when {
             !signedIn && verificationScreen -> {
                 VerificationScreen(
@@ -4149,7 +4172,17 @@ private fun PrimaryButton(
         enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp),
+            .height(54.dp)
+            .border(
+                width = 1.dp,
+                color = Purple.copy(alpha = 0.38f),
+                shape = RoundedCornerShape(17.dp)
+            )
+            .graphicsLayer {
+                shadowElevation = 9.dp.toPx()
+                shape = RoundedCornerShape(17.dp)
+                clip = true
+            },
         shape = RoundedCornerShape(17.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = DeepPurple,
