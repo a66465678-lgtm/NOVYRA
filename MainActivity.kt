@@ -1666,6 +1666,7 @@ private fun MainScreen(
 ) {
     var showThemePicker by remember { mutableStateOf(false) }
     var showRingtonePicker by remember { mutableStateOf(false) }
+    var showSecuritySettings by remember { mutableStateOf(false) }
     var selectedFriend by remember { mutableStateOf<Friend?>(null) }
     var selectedGroup by remember { mutableStateOf<GroupChat?>(null) }
     val isChatOpen = selectedFriend != null || selectedGroup != null
@@ -1787,7 +1788,12 @@ private fun MainScreen(
                     )
 
                     "Настройки" -> {
-                        if (showRingtonePicker) {
+                        if (showSecuritySettings) {
+                            SecuritySettingsContent(
+                                currentUid = currentUid,
+                                onBack = { showSecuritySettings = false }
+                            )
+                        } else if (showRingtonePicker) {
                             RingtonePickerContent(
                                 selectedUri = incomingRingtoneUri,
                                 selectedName = incomingRingtoneName,
@@ -1804,7 +1810,8 @@ private fun MainScreen(
                         } else {
                             SettingsContent(
                                 onOpenThemes = { showThemePicker = true },
-                                onOpenRingtones = { showRingtonePicker = true }
+                                onOpenRingtones = { showRingtonePicker = true },
+                                onOpenSecurity = { showSecuritySettings = true }
                             )
                         }
                     }
@@ -1936,7 +1943,11 @@ private fun NavigationBarAnimatedIcon(
 }
 
 @Composable
-private fun SettingsContent(onOpenThemes: () -> Unit, onOpenRingtones: () -> Unit) {
+private fun SettingsContent(
+    onOpenThemes: () -> Unit,
+    onOpenRingtones: () -> Unit,
+    onOpenSecurity: () -> Unit
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -1947,6 +1958,37 @@ private fun SettingsContent(onOpenThemes: () -> Unit, onOpenRingtones: () -> Uni
         Spacer(Modifier.height(7.dp))
         Text("Настрой NOVYRA под себя.", color = MutedText, fontSize = 13.sp)
         Spacer(Modifier.height(24.dp))
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenSecurity),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(19.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(54.dp).clip(RoundedCornerShape(17.dp)).background(
+                        Brush.linearGradient(listOf(Color(0xFF35C979), Color(0xFF168A55)))
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("盾", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(15.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Безопасность", color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Управляй видимостью своего статуса.", color = MutedText, fontSize = 12.sp)
+                }
+                Text("›", color = Purple, fontSize = 30.sp)
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
 
         Card(
             modifier = Modifier
@@ -2007,6 +2049,88 @@ private fun SettingsContent(onOpenThemes: () -> Unit, onOpenRingtones: () -> Uni
                 Text("›", color = Purple, fontSize = 30.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun SecuritySettingsContent(
+    currentUid: String,
+    onBack: () -> Unit
+) {
+    var showOnlineStatus by remember(currentUid) { mutableStateOf(true) }
+
+    DisposableEffect(currentUid) {
+        val listener = NovyraPresence.listenShowOnlineStatus { enabled ->
+            showOnlineStatus = enabled
+        }
+        onDispose {
+            NovyraPresence.removeShowOnlineStatusListener(listener)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
+            Text("‹  Настройки", color = Purple, fontSize = 14.sp)
+        }
+        Text("Безопасность", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(7.dp))
+        Text("Настрой, кто сможет видеть твой статус в NOVYRA.", color = MutedText, fontSize = 13.sp)
+        Spacer(Modifier.height(22.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Показывать мой статус «В сети»",
+                        color = SoftWhite,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (showOnlineStatus) "Другие пользователи видят, когда ты в сети."
+                        else "Другие пользователи видят «Был недавно».",
+                        color = MutedText,
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Switch(
+                    checked = showOnlineStatus,
+                    onCheckedChange = { enabled ->
+                        showOnlineStatus = enabled
+                        NovyraPresence.setShowOnlineStatus(enabled)
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = Color(0xFF20B96B),
+                        checkedBorderColor = Color(0xFF20B96B),
+                        uncheckedThumbColor = Color(0xFFB8B8B8),
+                        uncheckedTrackColor = Color(0xFF55515C),
+                        uncheckedBorderColor = Color(0xFF77717F)
+                    )
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Если выключить эту настройку, твой статус будет скрыт от остальных пользователей. Ты по-прежнему сможешь пользоваться чатами.",
+            color = MutedText,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
     }
 }
 
