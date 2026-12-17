@@ -767,7 +767,10 @@ fun NovyraApp() {
 
     LaunchedEffect(signedIn, currentUid) {
         if (signedIn && currentUid.isNotBlank()) {
+            NovyraPresence.start()
             PushTokenManager.syncCurrentToken()
+        } else {
+            NovyraPresence.stopListening()
         }
     }
 
@@ -2480,6 +2483,7 @@ private fun ChatsContent(
                         name = listOf(friend.name, friend.surname).filter { it.isNotBlank() }.joinToString(" "),
                         subtitle = friend.about.ifBlank { "Нажми, чтобы открыть чат" },
                         avatarUrl = friend.avatarUrl,
+                        presenceUid = friend.uid,
                         onClick = { onOpenChat(friend) }
                     )
                 }
@@ -2599,6 +2603,7 @@ private fun FriendRow(
     name: String,
     subtitle: String,
     avatarUrl: String = "",
+    presenceUid: String = "",
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null
 ) {
@@ -2651,13 +2656,17 @@ private fun FriendRow(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                Text(
-                    subtitle.ifBlank { "Друг в NOVYRA" },
-                    color = MutedText,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (presenceUid.isNotBlank()) {
+                    PresenceText(uid = presenceUid)
+                } else {
+                    Text(
+                        subtitle.ifBlank { "Друг в NOVYRA" },
+                        color = MutedText,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Text("›", color = Purple, fontSize = 26.sp)
@@ -2785,6 +2794,47 @@ private fun CallActionIcon(isVideo: Boolean) {
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round
                 )
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun PresenceText(uid: String) {
+    var presence by remember(uid) {
+        mutableStateOf(PresenceStatus())
+    }
+
+    DisposableEffect(uid) {
+        val listener = NovyraPresence.listenUserStatus(uid) { newStatus ->
+            presence = newStatus
+        }
+
+        onDispose {
+            NovyraPresence.removeUserStatusListener(uid, listener)
+        }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (presence.isOnline) {
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF35D07F))
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "В сети",
+                color = Color(0xFF35D07F),
+                fontSize = 11.sp
+            )
+        } else {
+            Text(
+                "Был недавно",
+                color = MutedText,
+                fontSize = 11.sp
             )
         }
     }
@@ -2928,7 +2978,7 @@ private fun ChatScreen(
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Text("Личная переписка", color = MutedText, fontSize = 11.sp)
+                PresenceText(uid = friend.uid)
             }
 
             TextButton(
