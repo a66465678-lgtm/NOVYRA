@@ -272,6 +272,94 @@ class GroupChatRepository(
             .addOnFailureListener { onResult(Result.failure(it)) }
     }
 
+    fun deleteManyForMe(
+        groupId: String,
+        messages: List<GroupChatMessage>,
+        myUid: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        if (myUid.isBlank() || messages.isEmpty() || messages.any { it.id.isBlank() }) {
+            onResult(Result.failure(IllegalArgumentException("Не удалось определить выбранные сообщения.")))
+            return
+        }
+
+        val chunks = messages.distinctBy { it.id }.chunked(450)
+        fun commitChunk(index: Int) {
+            if (index >= chunks.size) {
+                onResult(Result.success(Unit))
+                return
+            }
+            val batch = db.batch()
+            chunks[index].forEach { message ->
+                batch.update(
+                    groups.document(groupId).collection("messages").document(message.id),
+                    "deletedFor",
+                    FieldValue.arrayUnion(myUid)
+                )
+            }
+            batch.commit()
+                .addOnSuccessListener { commitChunk(index + 1) }
+                .addOnFailureListener { onResult(Result.failure(it)) }
+        }
+        commitChunk(0)
+    }
+
+    fun deleteManyForEveryone(
+        groupId: String,
+        messages: List<GroupChatMessage>,
+        myUid: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        val selected = messages.distinctBy { it.id }
+        val maxAge = 24L * 60L * 60L * 1000L
+        if (myUid.isBlank() || selected.isEmpty() || selected.any {
+                it.id.isBlank() || it.senderUid != myUid ||
+                    it.createdAt <= 0L ||
+                    System.currentTimeMillis() - it.createdAt > maxAge
+            }
+        ) {
+            onResult(Result.failure(SecurityException("Удалить у всех можно только свои сообщения, отправленные не более 24 часов назад.")))
+            return
+        }
+
+        val parentRef = groups.document(groupId)
+        val chunks = selected.chunked(450)
+        fun commitChunk(index: Int) {
+            if (index >= chunks.size) {
+                parentRef.get()
+                    .addOnSuccessListener { parent ->
+                        val parentUpdatedAt = parent.getTimestamp("updatedAt")?.toDate()?.time ?: 0L
+                        val removedLatest = selected.any { message ->
+                            parent.getString("lastMessage") == message.text &&
+                                parent.getString("lastSenderUid") == myUid &&
+                                parentUpdatedAt == message.createdAt
+                        }
+                        if (removedLatest) {
+                            parentRef.update(
+                                mapOf(
+                                    "lastMessage" to "Сообщение удалено",
+                                    "updatedAt" to FieldValue.serverTimestamp()
+                                )
+                            ).addOnCompleteListener { onResult(Result.success(Unit)) }
+                        } else {
+                            onResult(Result.success(Unit))
+                        }
+                    }
+                    .addOnFailureListener { onResult(Result.success(Unit)) }
+                return
+            }
+
+            val batch = db.batch()
+            chunks[index].forEach { message ->
+                batch.delete(parentRef.collection("messages").document(message.id))
+            }
+            batch.commit()
+                .addOnSuccessListener { commitChunk(index + 1) }
+                .addOnFailureListener { onResult(Result.failure(it)) }
+        }
+        commitChunk(0)
+    }
+
     fun deleteForMe(
         groupId: String,
         message: GroupChatMessage,
