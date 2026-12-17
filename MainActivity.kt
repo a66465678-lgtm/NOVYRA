@@ -3089,14 +3089,17 @@ private fun ChatScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            .background(Color.Transparent)
             .imePadding()
             .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp)
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
+                .clip(RoundedCornerShape(20.dp))
+                .background(Panel.copy(alpha = 0.72f))
+                .border(1.dp, Purple.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -3198,7 +3201,13 @@ private fun ChatScreen(
                             ),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isMine) DeepPurple else Panel
-                            )
+                            ),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isMine) Purple.copy(alpha = 0.42f)
+                                else Purple.copy(alpha = 0.14f)
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                         ) {
                             Text(
                                 chatMessage.text,
@@ -3454,12 +3463,17 @@ private fun GroupChatScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            .background(Color.Transparent)
             .imePadding()
             .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 2.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Panel.copy(alpha = 0.72f))
+                .border(1.dp, Purple.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -3604,7 +3618,13 @@ private fun GroupChatScreen(
                                     shape = RoundedCornerShape(18.dp),
                                     colors = CardDefaults.cardColors(
                                         containerColor = if (mine) DeepPurple else Panel
-                                    )
+                                    ),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (mine) Purple.copy(alpha = 0.42f)
+                                        else Purple.copy(alpha = 0.14f)
+                                    ),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                                 ) {
                                     Text(
                                         message.text,
