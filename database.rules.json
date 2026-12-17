@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "status": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid == $uid"
+      }
+    },
+    "publicEmails": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid == $uid || data.child('visible').val() == true)",
+        ".write": "auth != null && auth.uid == $uid"
+      }
+    },
+    ".read": false,
+    ".write": false
+  }
+}
