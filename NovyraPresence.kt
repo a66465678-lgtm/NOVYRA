@@ -27,8 +27,22 @@ object NovyraPresence {
 
     fun start() {
         val user = FirebaseAuth.getInstance().currentUser ?: return
-        val status = database().getReference("status").child(user.uid)
-        val connection = database().getReference(".info/connected")
+        val db = database()
+        val status = db.getReference("status").child(user.uid)
+        val publicEmail = db.getReference("publicEmails").child(user.uid)
+        val connection = db.getReference(".info/connected")
+
+        // По умолчанию email виден; пользователь может отключить показ в настройках.
+        publicEmail.child("visible").get().addOnSuccessListener { setting ->
+            val visible = setting.getValue(Boolean::class.java) ?: true
+            val values = mutableMapOf<String, Any>("visible" to visible)
+            if (visible && !user.email.isNullOrBlank()) {
+                values["email"] = user.email!!
+            }
+            if (!setting.exists() || visible) {
+                publicEmail.updateChildren(values)
+            }
+        }
 
         connectionListener?.let { oldListener ->
             connectionRef?.removeEventListener(oldListener)
@@ -94,6 +108,58 @@ object NovyraPresence {
                 )
             )
         }
+    }
+
+    fun setShowMyEmail(enabled: Boolean) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        val values = mutableMapOf<String, Any>("visible" to enabled)
+        if (!user.email.isNullOrBlank()) {
+            values["email"] = user.email!!
+        }
+        database().getReference("publicEmails").child(user.uid).updateChildren(values)
+    }
+
+    fun listenShowMyEmail(onChanged: (Boolean) -> Unit): ValueEventListener? {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return null
+        val reference = database().getReference("publicEmails").child(uid).child("visible")
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                onChanged(snapshot.getValue(Boolean::class.java) ?: true)
+            }
+            override fun onCancelled(error: DatabaseError) {
+                onChanged(true)
+            }
+        }
+        reference.addValueEventListener(listener)
+        return listener
+    }
+
+    fun removeShowMyEmailListener(listener: ValueEventListener?) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        if (listener != null) {
+            database().getReference("publicEmails").child(uid)
+                .child("visible").removeEventListener(listener)
+        }
+    }
+
+    fun listenPublicEmail(uid: String, onChanged: (String) -> Unit): ValueEventListener {
+        val reference = database().getReference("publicEmails").child(uid)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) {
+                val visible = snapshot.child("visible").getValue(Boolean::class.java) ?: true
+                val email = snapshot.child("email").getValue(String::class.java).orEmpty()
+                onChanged(if (visible) email else "")
+            }
+            override fun onCancelled(error: DatabaseError) {
+                onChanged("")
+            }
+        }
+        reference.addValueEventListener(listener)
+        return listener
+    }
+
+    fun removePublicEmailListener(uid: String, listener: ValueEventListener) {
+        database().getReference("publicEmails").child(uid).removeEventListener(listener)
     }
 
     fun listenShowOnlineStatus(onChanged: (Boolean) -> Unit): ValueEventListener? {
