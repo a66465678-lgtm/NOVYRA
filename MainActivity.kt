@@ -2077,8 +2077,6 @@ private fun SecuritySettingsContent(
             Text("‹  Настройки", color = Purple, fontSize = 14.sp)
         }
         Text("Безопасность", color = SoftWhite, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(7.dp))
-        Text("Настрой, кто сможет видеть твой статус в NOVYRA.", color = MutedText, fontSize = 13.sp)
         Spacer(Modifier.height(22.dp))
 
         Card(
@@ -2092,7 +2090,7 @@ private fun SecuritySettingsContent(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Показывать мой статус «В сети»",
+                        "Показывать мой статус в сети",
                         color = SoftWhite,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
@@ -2124,13 +2122,6 @@ private fun SecuritySettingsContent(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Если выключить эту настройку, твой статус будет скрыт от остальных пользователей. Ты по-прежнему сможешь пользоваться чатами.",
-            color = MutedText,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
     }
 }
 
