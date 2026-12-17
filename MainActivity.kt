@@ -1701,6 +1701,7 @@ private fun MainScreen(
     var showRingtonePicker by remember { mutableStateOf(false) }
     var showSnowSettings by remember { mutableStateOf(false) }
     var showSecuritySettings by remember { mutableStateOf(false) }
+    var showFriendProfile by remember { mutableStateOf(false) }
     var selectedFriend by remember { mutableStateOf<Friend?>(null) }
     var selectedGroup by remember { mutableStateOf<GroupChat?>(null) }
     val isChatOpen = selectedFriend != null || selectedGroup != null
@@ -1770,12 +1771,18 @@ private fun MainScreen(
                     repository = groupChatRepository,
                     onBack = { selectedGroup = null }
                 )
+            } else if (openedFriend != null && showFriendProfile) {
+                FriendProfileContent(
+                    friend = openedFriend,
+                    onBack = { showFriendProfile = false }
+                )
             } else if (openedFriend != null) {
                 ChatScreen(
                     friend = openedFriend,
                     myUid = currentUid,
                     repository = chatRepository,
-                    onBack = { selectedFriend = null },
+                    onBack = { selectedFriend = null; showFriendProfile = false },
+                    onOpenFriendProfile = { showFriendProfile = true },
                     onStartCall = { friend ->
                         callController.startOutgoing(
                             calleeUid = friend.uid,
@@ -1885,6 +1892,7 @@ private fun MainScreen(
                         onClick = {
                             selectedFriend = null
                             selectedGroup = null
+                            showFriendProfile = false
                             onTabSelected(item.first)
                         },
                         icon = {
@@ -2254,11 +2262,140 @@ private fun SnowfallOverlay() {
 }
 
 @Composable
+private fun FriendProfileContent(
+    friend: Friend,
+    onBack: () -> Unit
+) {
+    var email by remember(friend.uid) { mutableStateOf("") }
+
+    DisposableEffect(friend.uid) {
+        val listener = NovyraPresence.listenPublicEmail(friend.uid) { visibleEmail ->
+            email = visibleEmail
+        }
+        onDispose {
+            NovyraPresence.removePublicEmailListener(friend.uid, listener)
+        }
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        TextButton(
+            onClick = onBack,
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+        ) {
+            Text("‹  Назад к чату", color = Purple, fontSize = 14.sp)
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.97f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.20f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 7.dp)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    Modifier
+                        .size(116.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(DeepPurple, Purple)))
+                        .border(2.dp, Purple.copy(alpha = 0.55f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (friend.avatarUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = friend.avatarUrl,
+                            contentDescription = "Аватар пользователя",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            friend.name.firstOrNull()?.uppercase() ?: "N",
+                            color = Color.White,
+                            fontSize = 42.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(18.dp))
+
+                Text(
+                    listOf(friend.name, friend.surname)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                        .ifBlank { "Пользователь NOVYRA" },
+                    color = SoftWhite,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        if (friend.about.isNotBlank()) {
+            Spacer(Modifier.height(16.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.94f)),
+                border = BorderStroke(1.dp, Purple.copy(alpha = 0.14f))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                    Text(
+                        "О СЕБЕ",
+                        color = Purple,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
+                    )
+                    Spacer(Modifier.height(9.dp))
+                    Text(friend.about, color = SoftWhite, fontSize = 14.sp, lineHeight = 21.sp)
+                }
+            }
+        }
+
+        if (email.isNotBlank()) {
+            Spacer(Modifier.height(16.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.94f)),
+                border = BorderStroke(1.dp, Purple.copy(alpha = 0.14f))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                    Text(
+                        "ЭЛЕКТРОННАЯ ПОЧТА",
+                        color = Purple,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
+                    )
+                    Spacer(Modifier.height(9.dp))
+                    Text(email, color = SoftWhite, fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SecuritySettingsContent(
     currentUid: String,
     onBack: () -> Unit
 ) {
     var showOnlineStatus by remember(currentUid) { mutableStateOf(true) }
+    var showMyEmail by remember(currentUid) { mutableStateOf(true) }
 
     DisposableEffect(currentUid) {
         val listener = NovyraPresence.listenShowOnlineStatus { enabled ->
@@ -2266,6 +2403,15 @@ private fun SecuritySettingsContent(
         }
         onDispose {
             NovyraPresence.removeShowOnlineStatusListener(listener)
+        }
+    }
+
+    DisposableEffect(currentUid) {
+        val listener = NovyraPresence.listenShowMyEmail { enabled ->
+            showMyEmail = enabled
+        }
+        onDispose {
+            NovyraPresence.removeShowMyEmailListener(listener)
         }
     }
 
@@ -2325,6 +2471,52 @@ private fun SecuritySettingsContent(
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Показывать мою почту",
+                        color = SoftWhite,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (showMyEmail) "Другие пользователи могут видеть почту аккаунта."
+                        else "Твоя почта скрыта от других пользователей.",
+                        color = MutedText,
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Switch(
+                    checked = showMyEmail,
+                    onCheckedChange = { enabled ->
+                        showMyEmail = enabled
+                        NovyraPresence.setShowMyEmail(enabled)
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = Color(0xFF20B96B),
+                        checkedBorderColor = Color(0xFF20B96B),
+                        uncheckedThumbColor = Color(0xFFB8B8B8),
+                        uncheckedTrackColor = Color(0xFF55515C),
+                        uncheckedBorderColor = Color(0xFF77717F)
+                    )
+                )
+            }
+        }
     }
 }
 
@@ -3174,6 +3366,7 @@ private fun ChatScreen(
     myUid: String,
     repository: ChatRepository,
     onBack: () -> Unit,
+    onOpenFriendProfile: () -> Unit,
     onStartCall: (Friend) -> Unit
 ) {
     val chatId = remember(myUid, friend.uid) {
@@ -3278,7 +3471,8 @@ private fun ChatScreen(
                 Modifier
                     .size(45.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(DeepPurple, Purple))),
+                    .background(Brush.linearGradient(listOf(DeepPurple, Purple)))
+                    .clickable(onClick = onOpenFriendProfile),
                 contentAlignment = Alignment.Center
             ) {
                 if (friend.avatarUrl.isNotBlank()) {
@@ -3299,7 +3493,9 @@ private fun ChatScreen(
             }
             Spacer(Modifier.width(12.dp))
 
-            Column(Modifier.weight(1f)) {
+            Column(
+                Modifier.weight(1f).clickable(onClick = onOpenFriendProfile)
+            ) {
                 Text(
                     listOf(friend.name, friend.surname)
                         .filter { it.isNotBlank() }
