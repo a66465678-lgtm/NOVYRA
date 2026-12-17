@@ -70,15 +70,30 @@ object NovyraPresence {
 
     fun setShowOnlineStatus(enabled: Boolean) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        val status = database().getReference("status").child(uid)
+        val db = database()
+        val status = db.getReference("status").child(uid)
 
-        status.updateChildren(
-            mapOf(
-                "showOnlineStatus" to enabled,
-                "state" to if (enabled) "online" else "offline",
-                "lastSeen" to ServerValue.TIMESTAMP
+        status.child("showOnlineStatus").setValue(enabled)
+
+        if (!enabled) {
+            status.updateChildren(
+                mapOf(
+                    "state" to "offline",
+                    "lastSeen" to ServerValue.TIMESTAMP
+                )
             )
-        )
+            return
+        }
+
+        db.getReference(".info/connected").get().addOnSuccessListener { snapshot ->
+            val connected = snapshot.getValue(Boolean::class.java) == true
+            status.updateChildren(
+                mapOf(
+                    "state" to if (connected) "online" else "offline",
+                    "lastSeen" to ServerValue.TIMESTAMP
+                )
+            )
+        }
     }
 
     fun listenShowOnlineStatus(onChanged: (Boolean) -> Unit): ValueEventListener? {
