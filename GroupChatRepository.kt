@@ -59,9 +59,9 @@ class GroupChatRepository(
                                 ?.filterIsInstance<String>()
                                 .orEmpty(),
                             lastMessage = d.getString("lastMessage").orEmpty(),
-                            updatedAt = d.getTimestamp("updatedAt")
-                                ?.toDate()?.time ?: 0L,
                             lastSenderUid = d.getString("lastSenderUid").orEmpty(),
+                            updatedAt = if (d.getString("lastSenderUid").isNullOrBlank()) 0L
+                                else d.getTimestamp("updatedAt")?.toDate()?.time ?: 0L,
                             unread = !d.getString("lastSenderUid").isNullOrBlank() &&
                                 d.getString("lastSenderUid") != uid &&
                                 (d.getTimestamp("updatedAt")?.toDate()?.time ?: 0L) >
