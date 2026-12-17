@@ -3936,19 +3936,6 @@ private fun ChatScreen(
             ) { Text("📎", fontSize = 21.sp) }
             Spacer(Modifier.width(8.dp))
 
-            Box(
-                modifier = Modifier.size(46.dp).clip(CircleShape)
-                    .background(if (showAttachmentPicker) DeepPurple else Panel)
-                    .border(1.dp, if (showAttachmentPicker) Purple else MutedText.copy(alpha = 0.30f), CircleShape)
-                    .clickable {
-                        showAttachmentPicker = !showAttachmentPicker
-                        showStickerPicker = false
-                        if (showAttachmentPicker) keyboardController?.hide()
-                    },
-                contentAlignment = Alignment.Center
-            ) { Text("📎", fontSize = 21.sp) }
-            Spacer(Modifier.width(8.dp))
-
             OutlinedTextField(
                 value = messageText,
                 onValueChange = { messageText = it.take(4000) },
@@ -4499,6 +4486,19 @@ private fun GroupChatScreen(
                 StickerFaceIcon(isActive = showStickerPicker)
             }
 
+            Spacer(Modifier.width(8.dp))
+
+            Box(
+                modifier = Modifier.size(46.dp).clip(CircleShape)
+                    .background(if (showAttachmentPicker) DeepPurple else Panel)
+                    .border(1.dp, if (showAttachmentPicker) Purple else MutedText.copy(alpha = 0.30f), CircleShape)
+                    .clickable {
+                        showAttachmentPicker = !showAttachmentPicker
+                        showStickerPicker = false
+                        if (showAttachmentPicker) keyboardController?.hide()
+                    },
+                contentAlignment = Alignment.Center
+            ) { Text("📎", fontSize = 21.sp) }
             Spacer(Modifier.width(8.dp))
 
             OutlinedTextField(
