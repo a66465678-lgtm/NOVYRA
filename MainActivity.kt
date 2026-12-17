@@ -4027,9 +4027,6 @@ private fun ChatScreen(
             onSelectMedia = { item ->
                 selectedAttachments = (selectedAttachments + item).distinctBy { it.uri?.toString() ?: it.name }
             },
-            onSelectMedia = { item ->
-                selectedAttachments = (selectedAttachments + item).distinctBy { it.uri?.toString() ?: it.name }
-            },
             onCamera = { cameraPreviewLauncher.launch(null) },
             onRemove = { index -> selectedAttachments = selectedAttachments.toMutableList().also { it.removeAt(index) } },
             onSend = { sendSelectedAttachments() },
@@ -4582,6 +4579,9 @@ private fun GroupChatScreen(
                     "Файлы" -> attachmentPickerLauncher.launch(arrayOf("*/*"))
                 }
             },
+            onSelectMedia = { item ->
+                selectedAttachments = (selectedAttachments + item).distinctBy { it.uri?.toString() ?: it.name }
+            },
             onCamera = { cameraPreviewLauncher.launch(null) },
             onRemove = { index -> selectedAttachments = selectedAttachments.toMutableList().also { it.removeAt(index) } },
             onSend = { sendSelectedAttachments() },
@@ -4688,6 +4688,7 @@ private fun NovyraAttachmentPanel(
                                     Text(if(tab=="Фото")"▧" else if(tab=="Видео")"▶" else "♫",color=Purple,fontSize=38.sp)
                                     Text("Разреши доступ к "+tab.lowercase(),color=SoftWhite,fontSize=13.sp)
                                     Button(onClick={requestMediaPermission()},colors=ButtonDefaults.buttonColors(containerColor=DeepPurple)){Text("Разрешить доступ")}
+                                    if(tab=="Фото") TextButton(onClick=onCamera){Text("📷 Открыть камеру",color=Purple,fontSize=11.sp)}
                                     TextButton(onClick={onPick(tab)}){Text("Открыть системную галерею",color=MutedText,fontSize=10.sp)}
                                 }
                             }
@@ -4695,6 +4696,7 @@ private fun NovyraAttachmentPanel(
                             Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)).background(DarkBackground.copy(alpha=.55f)),contentAlignment=Alignment.Center) {
                                 Column(horizontalAlignment=Alignment.CenterHorizontally) {
                                     Text("Медиафайлы не найдены",color=SoftWhite)
+                                    if(tab=="Фото") TextButton(onClick=onCamera){Text("📷 Открыть камеру",color=Purple)}
                                     TextButton(onClick={onPick(tab)}){Text("Выбрать через системное окно",color=Purple)}
                                 }
                             }
