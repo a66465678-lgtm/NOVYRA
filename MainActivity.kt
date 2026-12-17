@@ -1843,7 +1843,15 @@ private fun MainScreen(
         }
 
         if (!isChatOpen) {
-            NavigationBar(containerColor = Panel) {
+            NavigationBar(
+                modifier = Modifier.border(
+                    width = 1.dp,
+                    color = Purple.copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
+                ),
+                containerColor = Panel.copy(alpha = 0.97f),
+                tonalElevation = 8.dp
+            ) {
                 val items = listOf(
                     Triple("Главная", "⌂", "Главная"),
                     Triple("Чаты", "✉", "Чаты"),
@@ -1987,7 +1995,9 @@ private fun SettingsContent(
                 .fillMaxWidth()
                 .clickable(onClick = onOpenSecurity),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(19.dp),
@@ -2018,7 +2028,9 @@ private fun SettingsContent(
                 .fillMaxWidth()
                 .clickable(onClick = onOpenThemes),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(19.dp),
@@ -2049,7 +2061,9 @@ private fun SettingsContent(
                 .fillMaxWidth()
                 .clickable(onClick = onOpenRingtones),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(19.dp),
@@ -2105,7 +2119,9 @@ private fun SecuritySettingsContent(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(18.dp),
@@ -2217,7 +2233,9 @@ private fun RingtonePickerContent(
         Card(
             modifier = Modifier.fillMaxWidth().clickable(onClick = onAddOwn),
             shape = RoundedCornerShape(19.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(17.dp),
@@ -2356,7 +2374,9 @@ private fun FriendsContent(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Panel)
+                colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
             ) {
                 Column(Modifier.padding(19.dp)) {
                     Text("Твой код дружбы", color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -2380,7 +2400,9 @@ private fun FriendsContent(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Panel)
+                colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
             ) {
                 Column(Modifier.padding(19.dp)) {
                     Text("Добавить друга", color = SoftWhite, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -2479,7 +2501,9 @@ private fun RequestCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel)
+        colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
     ) {
         Column(Modifier.padding(17.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2753,7 +2777,9 @@ private fun FriendRow(
                 onLongClick = { onLongClick?.invoke() }
             ),
         shape = RoundedCornerShape(19.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel)
+        colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
     ) {
         Row(
             Modifier
@@ -3736,106 +3762,168 @@ private fun HomeContent(name: String) {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
-        Spacer(Modifier.height(10.dp))
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(Brush.linearGradient(listOf(Purple, DeepPurple))),
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(Purple, DeepPurple)))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     "N",
                     color = Color.White,
-                    fontSize = 23.sp,
+                    fontSize = 27.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = FontFamily.Serif
                 )
             }
 
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
 
             Column {
                 Text(
                     "NOVYRA",
                     color = SoftWhite,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 2.4.sp
                 )
-
                 Text(
                     "ТВОЁ ПРОСТРАНСТВО",
                     color = MutedText,
                     fontSize = 8.sp,
-                    letterSpacing = 1.4.sp
+                    letterSpacing = 1.7.sp
                 )
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(30.dp))
 
         Text(
             if (name.isBlank()) "Добро пожаловать" else "Привет, $name",
             color = SoftWhite,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 29.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp
         )
 
         Spacer(Modifier.height(7.dp))
-
         Text("Рады видеть тебя снова.", color = MutedText, fontSize = 14.sp)
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(23.dp))
 
         Card(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(25.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(30.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.34f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
         ) {
-            Column(Modifier.padding(20.dp)) {
-                Text(
-                    "Твоё пространство",
-                    color = SoftWhite,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(Modifier.height(7.dp))
-
-                Text(
-                    "Общайся, находи друзей и оставайся на связи.",
-                    color = MutedText,
-                    fontSize = 13.sp
-                )
-
-                Spacer(Modifier.height(16.dp))
-
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(listOf(DeepPurple, Purple))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color(0xFF44216E),
+                                Color(0xFF26163F),
+                                Color(0xFF171126)
+                            )
                         )
-                )
+                    )
+            ) {
+                Canvas(Modifier.matchParentSize()) {
+                    val center = Offset(size.width * 0.91f, size.height * 0.16f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x66D9B2FF), Color.Transparent),
+                            center = center,
+                            radius = size.width * 0.56f
+                        ),
+                        radius = size.width * 0.56f,
+                        center = center
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.10f),
+                        radius = 3.dp.toPx(),
+                        center = Offset(size.width * 0.78f, size.height * 0.72f)
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.16f),
+                        radius = 2.dp.toPx(),
+                        center = Offset(size.width * 0.88f, size.height * 0.52f)
+                    )
+                }
+
+                Column(Modifier.padding(22.dp)) {
+                    Text(
+                        "ТВОЁ ПРОСТРАНСТВО",
+                        color = Color(0xFFE5CCFF),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        "Больше общения.\nБольше возможностей.",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        lineHeight = 28.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(Modifier.height(9.dp))
+
+                    Text(
+                        "Общайся, находи друзей и оставайся на связи.",
+                        color = Color.White.copy(alpha = 0.76f),
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Box(
+                        Modifier
+                            .width(74.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFFE4C8FF), Purple, Color(0xFF8A55E8))
+                                )
+                            )
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(25.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            "БЫСТРЫЙ ДОСТУП",
+            color = MutedText,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.8.sp
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             QuickTile("✉", "Сообщения", Modifier.weight(1f))
             QuickTile("♧", "Друзья", Modifier.weight(1f))
         }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -3848,12 +3936,19 @@ private fun QuickTile(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel)
+        colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .background(
+                    Brush.linearGradient(
+                        listOf(Panel, DeepPurple.copy(alpha = 0.20f))
+                    )
+                )
+                .padding(17.dp),
             horizontalAlignment = Alignment.Start
         ) {
             Text(symbol, color = Purple, fontSize = 23.sp)
@@ -3979,7 +4074,9 @@ private fun ProfileContent(
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
+            colors = CardDefaults.cardColors(containerColor = Panel.copy(alpha = 0.96f)),
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.16f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
         ) {
             Column(
                 Modifier
