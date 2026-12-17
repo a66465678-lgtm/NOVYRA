@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import android.Manifest
 import android.content.pm.PackageManager
@@ -3910,6 +3911,7 @@ private fun ChatScreen(
                     )
                     .clickable {
                         showStickerPicker = !showStickerPicker
+                        showAttachmentPicker = false
                         if (showStickerPicker) {
                             keyboardController?.hide()
                         }
@@ -4632,7 +4634,7 @@ private fun NovyraAttachmentPanel(
                             Box(
                                 Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(DeepPurple),
                                 contentAlignment = Alignment.Center
-                            ) { Text("▣", color = Color.White, fontSize = 29.sp) }
+                            ) { Text("📷", color = Color.White, fontSize = 25.sp) }
                             Spacer(Modifier.height(5.dp))
                             Text("Камера", color = SoftWhite, fontSize = 11.sp)
                         }
