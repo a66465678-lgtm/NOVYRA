@@ -1,0 +1,52 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isPersonalChatMember(chatId) {
+      return signedIn()
+        && request.auth.uid in firestore.get(
+          /databases/(default)/documents/chats/$(chatId)
+        ).data.participants;
+    }
+
+    function isGroupMember(groupId) {
+      return signedIn()
+        && request.auth.uid in firestore.get(
+          /databases/(default)/documents/groups/$(groupId)
+        ).data.memberUids;
+    }
+
+    match /chatAttachments/{chatId}/{uid}/{fileName} {
+      allow read: if isPersonalChatMember(chatId);
+      allow write: if isPersonalChatMember(chatId)
+        && request.auth.uid == uid
+        && request.resource != null
+        && request.resource.size < 25 * 1024 * 1024
+        && request.resource.contentType.matches(
+          'image/.*|video/.*|audio/.*|application/pdf|application/zip|text/.*|application/octet-stream'
+        );
+      allow delete: if false;
+    }
+
+    match /groupAttachments/{groupId}/{uid}/{fileName} {
+      allow read: if isGroupMember(groupId);
+      allow write: if isGroupMember(groupId)
+        && request.auth.uid == uid
+        && request.resource != null
+        && request.resource.size < 25 * 1024 * 1024
+        && request.resource.contentType.matches(
+          'image/.*|video/.*|audio/.*|application/pdf|application/zip|text/.*|application/octet-stream'
+        );
+      allow delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
