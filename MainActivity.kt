@@ -3818,12 +3818,19 @@ private fun ChatScreen(
                             ),
                             elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                         ) {
-                            Text(
-                                chatMessage.text,
-                                modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
-                                color = Color.White,
-                                fontSize = 14.sp
-                            )
+                            val attachment = remember(chatMessage.text) {
+                                decodeNovyraAttachmentMessage(chatMessage.text)
+                            }
+                            if (attachment != null) {
+                                NovyraAttachmentMessage(attachment)
+                            } else {
+                                Text(
+                                    chatMessage.text,
+                                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                                    color = Color.White,
+                                    fontSize = 14.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -4107,7 +4114,7 @@ private fun GroupChatScreen(
                 error = ""
                 return
             }
-            uploadNovyraAttachment(attachmentContext, drafts[index], "groupAttachments/\${group.id}/$myUid") { uploaded ->
+            uploadNovyraAttachment(attachmentContext, drafts[index], "groupAttachments/${group.id}/$myUid") { uploaded ->
                 uploaded.onSuccess { info ->
                     repository.sendMessage(group, myUid, encodeNovyraAttachmentMessage(info)) { sent ->
                         sent.onSuccess { uploadAt(index + 1) }.onFailure {
@@ -4390,12 +4397,19 @@ private fun GroupChatScreen(
                                     ),
                                     elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
                                 ) {
-                                    Text(
-                                        message.text,
-                                        Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
-                                        color = Color.White,
-                                        fontSize = 14.sp
-                                    )
+                                    val attachment = remember(message.text) {
+                                        decodeNovyraAttachmentMessage(message.text)
+                                    }
+                                    if (attachment != null) {
+                                        NovyraAttachmentMessage(attachment)
+                                    } else {
+                                        Text(
+                                            message.text,
+                                            Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                                            color = Color.White,
+                                            fontSize = 14.sp
+                                        )
+                                    }
                                 }
                             }
                         }
