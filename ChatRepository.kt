@@ -168,7 +168,7 @@ class ChatRepository(
             chatRef,
             mapOf(
                 "participants" to participants,
-                "lastMessage" to cleanText,
+                "lastMessage" to if (cleanText.startsWith("__NOVYRA_ATTACHMENT__:")) "📎 Вложение" else cleanText,
                 "lastSenderUid" to myUid,
                 "updatedAt" to FieldValue.serverTimestamp()
             ),
