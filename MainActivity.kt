@@ -2952,6 +2952,7 @@ private fun ChatsContent(
     var leavingGroup by remember { mutableStateOf(false) }
     var leaveError by remember { mutableStateOf("") }
     var personalPreviews by remember(currentUid) { mutableStateOf<List<ChatPreview>>(emptyList()) }
+    var locallyReadThrough by remember(currentUid) { mutableStateOf<Map<String, Long>>(emptyMap()) }
 
     DisposableEffect(currentUid, chatRepository) {
         val registration = chatRepository.listenMyChatPreviews(
@@ -2962,20 +2963,22 @@ private fun ChatsContent(
         onDispose { registration.remove() }
     }
 
-    val unifiedEntries = remember(friends, groups, personalPreviews) {
+    val unifiedEntries = remember(friends, groups, personalPreviews, locallyReadThrough) {
         val previewsByFriend = personalPreviews.associateBy { it.friendUid }
         (friends.map { friend ->
             val preview = previewsByFriend[friend.uid]
             UnifiedChatEntry(
                 friend = friend,
                 updatedAt = preview?.updatedAt ?: 0L,
-                unread = preview?.unread == true
+                unread = preview?.unread == true &&
+                    (preview?.updatedAt ?: 0L) > (locallyReadThrough["personal_${friend.uid}"] ?: 0L)
             )
         } + groups.map { group ->
             UnifiedChatEntry(
                 group = group,
                 updatedAt = group.updatedAt,
-                unread = group.unread
+                unread = group.unread &&
+                    group.updatedAt > (locallyReadThrough["group_${group.id}"] ?: 0L)
             )
         }).sortedByDescending { it.updatedAt }
     }
@@ -3026,14 +3029,23 @@ private fun ChatsContent(
                             avatarUrl = friend.avatarUrl,
                             presenceUid = friend.uid,
                             showUnread = entry.unread,
-                            onClick = { onOpenChat(friend) }
+                            onClick = {
+                                val preview = personalPreviews.firstOrNull { it.friendUid == friend.uid }
+                                locallyReadThrough = locallyReadThrough + ("personal_${friend.uid}" to (preview?.updatedAt ?: System.currentTimeMillis()))
+                                preview?.let { chatRepository.markRead(it.chatId, currentUid) }
+                                onOpenChat(friend)
+                            }
                         )
                     } else if (group != null) {
                         FriendRow(
                             name = group.name,
                             subtitle = group.lastMessage.ifBlank { "Группа · ${group.memberUids.size} участников" },
                             showUnread = entry.unread,
-                            onClick = { onOpenGroup(group) },
+                            onClick = {
+                                locallyReadThrough = locallyReadThrough + ("group_${group.id}" to (group.updatedAt.takeIf { it > 0L } ?: System.currentTimeMillis()))
+                                repository.markRead(group.id, currentUid)
+                                onOpenGroup(group)
+                            },
                             onLongClick = { leaveError = ""; groupToLeave = group }
                         )
                     }
