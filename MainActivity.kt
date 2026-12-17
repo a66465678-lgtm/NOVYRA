@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -4376,6 +4377,210 @@ private fun GroupChatScreen(
         )
     }
 
+}
+
+
+
+@Composable
+private fun NovyraAttachmentPanel(
+    visible: Boolean,
+    selected: List<NovyraAttachmentDraft>,
+    onPick: (String) -> Unit,
+    onCamera: () -> Unit,
+    onRemove: (Int) -> Unit,
+    onSend: () -> Unit,
+    sending: Boolean
+) {
+    var tab by rememberSaveable { mutableStateOf("Фото") }
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(180)),
+        exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(tween(140))
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 5.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = Panel,
+            border = BorderStroke(1.dp, Purple.copy(alpha = 0.30f))
+        ) {
+            Column(
+                Modifier.fillMaxWidth().height(292.dp).padding(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Вложения", color = SoftWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "✕", color = MutedText, fontSize = 20.sp,
+                        modifier = Modifier.clickable { onPick("close") }.padding(horizontal = 7.dp)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    if (tab == "Фото") {
+                        Column(
+                            Modifier.width(88.dp).clip(RoundedCornerShape(16.dp))
+                                .background(DeepPurple.copy(alpha = 0.30f))
+                                .border(1.dp, Purple.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                                .clickable(onClick = onCamera).padding(9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(DeepPurple),
+                                contentAlignment = Alignment.Center
+                            ) { Text("▣", color = Color.White, fontSize = 29.sp) }
+                            Spacer(Modifier.height(5.dp))
+                            Text("Камера", color = SoftWhite, fontSize = 11.sp)
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            when (tab) {
+                                "Фото" -> "Выбери фотографии"
+                                "Видео" -> "Выбери видео"
+                                "Музыка" -> "Выбери аудио"
+                                else -> "Выбери файлы"
+                            },
+                            color = MutedText, fontSize = 12.sp
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(15.dp))
+                                .background(DarkBackground.copy(alpha = 0.55f))
+                                .clickable { onPick(tab) }.padding(12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    when (tab) { "Фото" -> "▧"; "Видео" -> "▶"; "Музыка" -> "♫"; else -> "▤" },
+                                    color = Purple, fontSize = 30.sp
+                                )
+                                Text("Нажми, чтобы выбрать", color = SoftWhite, fontSize = 11.sp)
+                                Text("Можно выбрать несколько", color = MutedText, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+                if (selected.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        itemsIndexed(selected) { index, item ->
+                            Surface(
+                                color = DeepPurple.copy(alpha = 0.38f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFF3998FF))
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier.size(16.dp).clip(CircleShape).background(Color(0xFF258BFF)),
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("✓", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(item.name, color = SoftWhite, fontSize = 10.sp, maxLines = 1)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("×", color = MutedText, modifier = Modifier.clickable { onRemove(index) })
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    listOf("Фото", "Видео", "Музыка", "Файлы").forEach { label ->
+                        val active = tab == label
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                .background(if (active) DeepPurple.copy(alpha = 0.48f) else Color.Transparent)
+                                .clickable { tab = label }.padding(vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                when (label) { "Фото" -> "▧"; "Видео" -> "▶"; "Музыка" -> "♫"; else -> "▤" },
+                                color = if (active) Purple else MutedText, fontSize = 17.sp
+                            )
+                            Text(label, color = if (active) SoftWhite else MutedText, fontSize = 9.sp)
+                        }
+                    }
+                    Spacer(Modifier.width(7.dp))
+                    Button(
+                        onClick = onSend,
+                        enabled = selected.isNotEmpty() && !sending,
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.size(43.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = DeepPurple)
+                    ) { Text("➤", color = Color.White, fontSize = 19.sp) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NovyraAttachmentMessage(info: NovyraAttachmentInfo) {
+    val context = LocalContext.current
+    var showFullImage by remember(info.url) { mutableStateOf(false) }
+    if (info.type == "image") {
+        AsyncImage(
+            model = info.url,
+            contentDescription = info.name,
+            modifier = Modifier.widthIn(max = 245.dp).heightIn(max = 220.dp)
+                .clip(RoundedCornerShape(15.dp)).clickable { showFullImage = true },
+            contentScale = ContentScale.Crop
+        )
+        if (showFullImage) {
+            Dialog(onDismissRequest = { showFullImage = false }) {
+                Surface(
+                    color = DarkBackground,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    AsyncImage(
+                        model = info.url,
+                        contentDescription = info.name,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp)
+                            .clickable { showFullImage = false },
+                        contentScale = ContentScale.Fit
+                    )
+                }
+            }
+        }
+    } else {
+        Row(
+            Modifier.widthIn(max = 260.dp).clip(RoundedCornerShape(15.dp))
+                .background(DarkBackground.copy(alpha = 0.45f))
+                .clickable {
+                    try {
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(Uri.parse(info.url), info.mimeType.ifBlank { "*/*" })
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(intent)
+                    } catch (_: Exception) { }
+                }.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                when (info.type) { "video" -> "▶"; "audio" -> "♫"; else -> "▤" },
+                color = Purple, fontSize = 27.sp
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(info.name, color = SoftWhite, fontSize = 12.sp, maxLines = 2)
+                Text(
+                    when (info.type) { "video" -> "Видео · открыть"; "audio" -> "Аудио · воспроизвести"; else -> "Файл · открыть" },
+                    color = MutedText, fontSize = 10.sp
+                )
+            }
+        }
+    }
 }
 
 @Composable
