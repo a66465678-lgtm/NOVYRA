@@ -3526,6 +3526,38 @@ private fun ChatScreen(
     var showBulkDeleteMenu by remember(chatId) { mutableStateOf(false) }
     var bulkDeleting by remember(chatId) { mutableStateOf(false) }
     var showStickerPicker by remember(chatId) { mutableStateOf(false) }
+
+    var showAttachmentPicker by remember(chatId) { mutableStateOf(false) }
+    var selectedAttachments by remember(chatId) { mutableStateOf<List<NovyraAttachmentDraft>>(emptyList()) }
+    val attachmentContext = LocalContext.current
+    val attachmentPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val drafts = uris.map { uri ->
+            val mime = attachmentContext.contentResolver.getType(uri) ?: "application/octet-stream"
+            val type = when {
+                mime.startsWith("image/") -> "image"
+                mime.startsWith("video/") -> "video"
+                mime.startsWith("audio/") -> "audio"
+                else -> "file"
+            }
+            NovyraAttachmentDraft(uri = uri, name = attachmentDisplayName(attachmentContext, uri), mimeType = mime, type = type)
+        }
+        selectedAttachments = (selectedAttachments + drafts).distinctBy { it.uri?.toString() ?: it.name }
+    }
+    val cameraPreviewLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            selectedAttachments = selectedAttachments + NovyraAttachmentDraft(
+                bitmap = bitmap,
+                name = "NOVYRA_photo_" + System.currentTimeMillis() + ".jpg",
+                mimeType = "image/jpeg",
+                type = "image"
+            )
+            showAttachmentPicker = true
+        }
+    }
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -3576,6 +3608,36 @@ private fun ChatScreen(
             System.currentTimeMillis() - it.createdAt <= 24L * 60L * 60L * 1000L
     }
     val clipboardContext = LocalContext.current
+
+    fun sendSelectedAttachments() {
+        if (selectedAttachments.isEmpty() || sending || myUid.isBlank()) return
+        val drafts = selectedAttachments.toList()
+        sending = true
+        keyboardController?.hide()
+        fun uploadAt(index: Int) {
+            if (index >= drafts.size) {
+                sending = false
+                selectedAttachments = emptyList()
+                showAttachmentPicker = false
+                errorMessage = ""
+                return
+            }
+            uploadNovyraAttachment(attachmentContext, drafts[index], "chatAttachments/$chatId/$myUid") { uploaded ->
+                uploaded.onSuccess { info ->
+                    repository.sendMessage(myUid, friend.uid, encodeNovyraAttachmentMessage(info)) { sent ->
+                        sent.onSuccess { uploadAt(index + 1) }.onFailure {
+                            sending = false
+                            errorMessage = it.localizedMessage ?: "Не удалось отправить вложение."
+                        }
+                    }
+                }.onFailure {
+                    sending = false
+                    errorMessage = it.localizedMessage ?: "Не удалось загрузить файл."
+                }
+            }
+        }
+        uploadAt(0)
+    }
     val toggleMessageSelection: (String) -> Unit = { messageId ->
         selectedMessageIds = if (messageId in selectedMessageIds) selectedMessageIds - messageId
         else selectedMessageIds + messageId
@@ -3852,6 +3914,32 @@ private fun ChatScreen(
 
             Spacer(Modifier.width(8.dp))
 
+            Box(
+                modifier = Modifier.size(46.dp).clip(CircleShape)
+                    .background(if (showAttachmentPicker) DeepPurple else Panel)
+                    .border(1.dp, if (showAttachmentPicker) Purple else MutedText.copy(alpha = 0.30f), CircleShape)
+                    .clickable {
+                        showAttachmentPicker = !showAttachmentPicker
+                        showStickerPicker = false
+                        if (showAttachmentPicker) keyboardController?.hide()
+                    },
+                contentAlignment = Alignment.Center
+            ) { Text("📎", fontSize = 21.sp) }
+            Spacer(Modifier.width(8.dp))
+
+            Box(
+                modifier = Modifier.size(46.dp).clip(CircleShape)
+                    .background(if (showAttachmentPicker) DeepPurple else Panel)
+                    .border(1.dp, if (showAttachmentPicker) Purple else MutedText.copy(alpha = 0.30f), CircleShape)
+                    .clickable {
+                        showAttachmentPicker = !showAttachmentPicker
+                        showStickerPicker = false
+                        if (showAttachmentPicker) keyboardController?.hide()
+                    },
+                contentAlignment = Alignment.Center
+            ) { Text("📎", fontSize = 21.sp) }
+            Spacer(Modifier.width(8.dp))
+
             OutlinedTextField(
                 value = messageText,
                 onValueChange = { messageText = it.take(4000) },
@@ -3923,6 +4011,24 @@ private fun ChatScreen(
                 }
             }
         )
+
+        NovyraAttachmentPanel(
+            visible = showAttachmentPicker,
+            selected = selectedAttachments,
+            onPick = { category ->
+                when (category) {
+                    "close" -> showAttachmentPicker = false
+                    "Фото" -> attachmentPickerLauncher.launch(arrayOf("image/*"))
+                    "Видео" -> attachmentPickerLauncher.launch(arrayOf("video/*"))
+                    "Музыка" -> attachmentPickerLauncher.launch(arrayOf("audio/*"))
+                    "Файлы" -> attachmentPickerLauncher.launch(arrayOf("*/*"))
+                }
+            },
+            onCamera = { cameraPreviewLauncher.launch(null) },
+            onRemove = { index -> selectedAttachments = selectedAttachments.toMutableList().also { it.removeAt(index) } },
+            onSend = { sendSelectedAttachments() },
+            sending = sending
+        )
     }
 
 }
@@ -3944,6 +4050,38 @@ private fun GroupChatScreen(
     var showBulkDeleteMenu by remember(group.id) { mutableStateOf(false) }
     var bulkDeleting by remember(group.id) { mutableStateOf(false) }
     var showStickerPicker by remember(group.id) { mutableStateOf(false) }
+
+    var showAttachmentPicker by remember(group.id) { mutableStateOf(false) }
+    var selectedAttachments by remember(group.id) { mutableStateOf<List<NovyraAttachmentDraft>>(emptyList()) }
+    val attachmentContext = LocalContext.current
+    val attachmentPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        val drafts = uris.map { uri ->
+            val mime = attachmentContext.contentResolver.getType(uri) ?: "application/octet-stream"
+            val type = when {
+                mime.startsWith("image/") -> "image"
+                mime.startsWith("video/") -> "video"
+                mime.startsWith("audio/") -> "audio"
+                else -> "file"
+            }
+            NovyraAttachmentDraft(uri = uri, name = attachmentDisplayName(attachmentContext, uri), mimeType = mime, type = type)
+        }
+        selectedAttachments = (selectedAttachments + drafts).distinctBy { it.uri?.toString() ?: it.name }
+    }
+    val cameraPreviewLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            selectedAttachments = selectedAttachments + NovyraAttachmentDraft(
+                bitmap = bitmap,
+                name = "NOVYRA_photo_" + System.currentTimeMillis() + ".jpg",
+                mimeType = "image/jpeg",
+                type = "image"
+            )
+            showAttachmentPicker = true
+        }
+    }
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -3954,6 +4092,36 @@ private fun GroupChatScreen(
     }
     val loadingSenderProfiles = remember(group.id) {
         mutableSetOf<String>()
+    }
+
+    fun sendSelectedAttachments() {
+        if (selectedAttachments.isEmpty() || sending || myUid.isBlank()) return
+        val drafts = selectedAttachments.toList()
+        sending = true
+        keyboardController?.hide()
+        fun uploadAt(index: Int) {
+            if (index >= drafts.size) {
+                sending = false
+                selectedAttachments = emptyList()
+                showAttachmentPicker = false
+                error = ""
+                return
+            }
+            uploadNovyraAttachment(attachmentContext, drafts[index], "groupAttachments/\${group.id}/$myUid") { uploaded ->
+                uploaded.onSuccess { info ->
+                    repository.sendMessage(group, myUid, encodeNovyraAttachmentMessage(info)) { sent ->
+                        sent.onSuccess { uploadAt(index + 1) }.onFailure {
+                            sending = false
+                            error = it.localizedMessage ?: "Не удалось отправить вложение."
+                        }
+                    }
+                }.onFailure {
+                    sending = false
+                    error = it.localizedMessage ?: "Не удалось загрузить файл."
+                }
+            }
+        }
+        uploadAt(0)
     }
 
     DisposableEffect(group.id) {
@@ -4374,6 +4542,24 @@ private fun GroupChatScreen(
                     }
                 }
             }
+        )
+
+        NovyraAttachmentPanel(
+            visible = showAttachmentPicker,
+            selected = selectedAttachments,
+            onPick = { category ->
+                when (category) {
+                    "close" -> showAttachmentPicker = false
+                    "Фото" -> attachmentPickerLauncher.launch(arrayOf("image/*"))
+                    "Видео" -> attachmentPickerLauncher.launch(arrayOf("video/*"))
+                    "Музыка" -> attachmentPickerLauncher.launch(arrayOf("audio/*"))
+                    "Файлы" -> attachmentPickerLauncher.launch(arrayOf("*/*"))
+                }
+            },
+            onCamera = { cameraPreviewLauncher.launch(null) },
+            onRemove = { index -> selectedAttachments = selectedAttachments.toMutableList().also { it.removeAt(index) } },
+            onSend = { sendSelectedAttachments() },
+            sending = sending
         )
     }
 
